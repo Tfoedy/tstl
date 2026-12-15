@@ -1,0 +1,70 @@
+# requires clang-format 20+
+---
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: Latest
+
+# Indentation
+IndentWidth: 4
+ColumnLimit: 120
+AccessModifierOffset: -4
+IndentPPDirectives: AfterHash
+LineEnding: LF
+InsertNewlineAtEOF: true
+
+# Pointers
+PointerAlignment: Right
+ReferenceAlignment: Right
+
+# Braces
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterControlStatement: MultiLine  # only for wrapped conditions
+  BeforeElse: true
+  BeforeCatch: true
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+AllowShortFunctionsOnASingleLine: InlineOnly
+AllowShortEnumsOnASingleLine: false
+
+# Templates
+BreakTemplateDeclarations: Yes
+RequiresClausePosition: OwnLine
+
+# Line breaking
+BinPackParameters: OnePerLine
+BinPackArguments: false
+BreakBeforeBinaryOperators: NonAssignment
+AlignOperands: AlignAfterOperator
+BreakConstructorInitializers: BeforeComma
+BreakInheritanceList: BeforeComma
+PackConstructorInitializers: NextLine
+AllowBreakBeforeNoexceptSpecifier: OnlyWithParen
+BreakAfterAttributes: Never
+BreakStringLiterals: false
+PenaltyReturnTypeOnItsOwnLine: 1000  # keep return type with name
+
+# Alignment
+AlignTrailingComments:
+  Kind: Never
+AlignEscapedNewlines: Left
+
+# Empty lines
+SeparateDefinitionBlocks: Leave
+EmptyLineBeforeAccessModifier: Always
+KeepEmptyLines:
+  AtStartOfBlock: false
+ShortNamespaceLines: 0  # always add namespace end comment
+
+# Includes
+IncludeBlocks: Preserve  # include order may matter
+
+# Library macros
+# AttributeMacros:
+#   - MYSTD_HIDE_FROM_ABI
+# NamespaceMacros:
+#   - MYSTD_BEGIN_NAMESPACE_STD
+# StatementMacros:
+#   - MYSTD_END_NAMESPACE_STD
+...

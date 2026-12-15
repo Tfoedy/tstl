@@ -1,0 +1,94 @@
+# Build directories
+[Bb]uild/
+[Bb]uild-*/
+[Oo]ut/
+cmake-build-*/
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+CMakeUserPresets.json
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+CTestTestfile.cmake
+_deps/
+
+# Ninja
+build.ninja
+.ninja_deps
+.ninja_log
+
+# vcpkg
+vcpkg_installed/
+
+# Object and intermediate files
+*.o
+*.obj
+*.gch
+*.pch
+*.d
+*.ilk
+*.idb
+
+# Binaries and libraries
+*.exe
+*.so
+*.so.*
+*.dll
+*.dylib
+*.a
+*.lib
+*.pdb
+*.dSYM/
+
+# Debugging
+vgcore.*
+perf.data
+perf.data.old
+callgrind.out.*
+gmon.out
+*.gcno
+*.gcda
+*.gcov
+*.profraw
+*.profdata
+.undo/
+
+# Misc caches
+.cache/
+.ccls-cache/
+
+# Documentation
+docs/html/
+
+# Editors
+*.swp
+*.swo
+*~
+\#*\#
+.#*
+.vscode/
+.idea/
+.vs/
+*.suo
+*.user
+*.user.*
+
+# Nix, direnv
+.direnv/
+result
+result-*
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets... spooky
+.env
+.env.local
+
+# Project-specific
+imgui.ini
