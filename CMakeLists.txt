@@ -14,8 +14,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Source files
 set(tstl_headers
+    "tstl/types.hpp"
+    "tstl/platform.hpp"
 )
 set(tstl_sources
+    "tstl/tstl.cpp"
 )
 
 

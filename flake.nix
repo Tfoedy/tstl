@@ -1,65 +1,74 @@
-# C++ development shell.
+# C++ development shell (GCC 16 + clang-based tooling for clangd / clang-format / clang-tidy).
 #
-# Copied into a new project with:
-#   nix flake init -t ~/.config/nixos-config#cpp
-# and loaded automatically by direnv (.envrc: `use flake`) on `cd`.
-#
+#   nix flake init -t ~/.config/nixos-config#cppdev
 {
-  description = "C++ development shell";
+    description = "C++ development shell";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-  outputs =
-    { nixpkgs, ... }:
-    let
-      # Systems this shell is provided for. Add "aarch64-darwin" etc. if needed.
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-      ];
+    outputs =
+        { nixpkgs, ... }:
+        let
+            systems = [
+                "x86_64-linux"
+                "aarch64-linux"
+            ];
+            forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+        in
+        {
+            devShells = forAllSystems (
+                pkgs:
+                let
+                    stdenv = pkgs.gcc16Stdenv;
+                    gcc = stdenv.cc;
+                    llvm = pkgs.llvmPackages_23;
+                in
+                {
+                    default = pkgs.mkShell.override { inherit stdenv; } {
+                        packages = [
+                            # Build
+                            pkgs.cmake
+                            pkgs.ninja
+                            pkgs.ccache
+                            pkgs.mold # opt-in per project: -DCMAKE_LINKER_TYPE=MOLD
 
-      # Builds { x86_64-linux = f pkgs; aarch64-linux = f pkgs; ... }
-      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
-    in
-    {
-      devShells = forAllSystems (pkgs: {
-        # The compiler is chosen here, explicitly, through the stdenv:
-        #   pkgs.gcc15Stdenv   -> GCC 15 (g++, plus make and coreutils)
-        #   pkgs.clangStdenv   -> Clang instead of GCC
-        # `mkShellNoCC` would give a shell without any compiler at all.
-        default = pkgs.mkShell.override { stdenv = pkgs.gcc15Stdenv; } {
-          packages = with pkgs; [
-            # Build
-            cmake
-            ninja
+                            # Editor and static analysis
+                            llvm.clang-tools
+                            pkgs.include-what-you-use
 
-            # Editor tooling: clangd (LSP), clang-format, clang-tidy.
-            # Configured by compile_flags.txt / compile_commands.json,
-            # .clang-format and .clang-tidy in the project root.
-            clang-tools
+                            # llvm-symbolizer, llvm-mca, llvm-objdump, llvm-cxxfilt
+                            llvm.llvm
 
-            # Debugging
-            gdb
-            valgrind
+                            # Debugging
+                            pkgs.gdb
+                            pkgs.valgrind
+                            pkgs.strace
 
-            # Optional
-            # ccache       # compilation cache
-            # gtest        # GoogleTest
-            # catch2_3     # Catch2 v3
-            # fmt          # {fmt}
-            # pkg-config   # needed when linking system libraries
-          ];
+                            # Profiling
+                            pkgs.hotspot
+                            pkgs.heaptrack
+                            pkgs.hyperfine
+                            pkgs.bloaty
 
-          # Nix's compiler wrapper adds -D_FORTIFY_SOURCE, which warns on
-          # every -O0 (debug) build. Not needed for local development.
-          hardeningDisable = [ "fortify" ];
+                            # Coverage
+                            pkgs.gcovr
+                        ];
 
-          # Environment variables read by CMake (3.15+ / 3.17+):
-          # use Ninja by default and always write compile_commands.json
-          # for clangd, without passing -G / -D flags by hand.
-          CMAKE_GENERATOR = "Ninja";
-          CMAKE_EXPORT_COMPILE_COMMANDS = "ON";
+                        hardeningDisable = [ "all" ];
+                        NIX_ENFORCE_NO_NATIVE = false;
+
+                        CMAKE_GENERATOR = "Ninja";
+                        CMAKE_EXPORT_COMPILE_COMMANDS = "ON";
+                        CMAKE_C_COMPILER_LAUNCHER = "ccache";
+                        CMAKE_CXX_COMPILER_LAUNCHER = "ccache";
+
+                        CLANGD_FLAGS = "--query-driver=${gcc}/bin/*";
+
+                        ASAN_SYMBOLIZER_PATH = "${llvm.llvm}/bin/llvm-symbolizer";
+                        ASAN_OPTIONS = "detect_leaks=1:detect_stack_use_after_return=1:check_initialization_order=1:strict_init_order=1";
+                        UBSAN_OPTIONS = "print_stacktrace=1";
+                    };
+                }
+            );
         };
-      });
-    };
 }
