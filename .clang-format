@@ -2,40 +2,39 @@
 ---
 Language: Cpp
 BasedOnStyle: LLVM
-Standard: Latest
 
 # Indentation
 IndentWidth: 4
 ColumnLimit: 120
 AccessModifierOffset: -4
+IndentCaseLabels: true
 IndentPPDirectives: AfterHash
+PPIndentWidth: 1
 LineEnding: LF
 InsertNewlineAtEOF: true
 
-# Pointers
-PointerAlignment: Right
-ReferenceAlignment: Right
-
-# Braces
+# Braces: attached everywhere, except after case labels
 BreakBeforeBraces: Custom
 BraceWrapping:
-  AfterFunction: true
-  AfterControlStatement: MultiLine  # only for wrapped conditions
-  BeforeElse: true
-  BeforeCatch: true
+  AfterCaseLabel: true
   SplitEmptyFunction: false
   SplitEmptyRecord: false
-AllowShortFunctionsOnASingleLine: InlineOnly
+  SplitEmptyNamespace: false
+InsertBraces: true
+AllowShortFunctionsOnASingleLine: Inline
 AllowShortEnumsOnASingleLine: false
 
 # Templates
 BreakTemplateDeclarations: Yes
-RequiresClausePosition: OwnLine
 
 # Line breaking
+AlignAfterOpenBracket: AlwaysBreak
 BinPackParameters: OnePerLine
 BinPackArguments: false
+AllowAllArgumentsOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: false
 BreakBeforeBinaryOperators: NonAssignment
+BreakBinaryOperations: RespectPrecedence
 AlignOperands: AlignAfterOperator
 BreakConstructorInitializers: BeforeComma
 BreakInheritanceList: BeforeComma
@@ -48,23 +47,14 @@ PenaltyReturnTypeOnItsOwnLine: 1000  # keep return type with name
 # Alignment
 AlignTrailingComments:
   Kind: Never
-AlignEscapedNewlines: Left
+AlignEscapedNewlines: LeftWithLastLine
 
 # Empty lines
-SeparateDefinitionBlocks: Leave
 EmptyLineBeforeAccessModifier: Always
 KeepEmptyLines:
   AtStartOfBlock: false
 ShortNamespaceLines: 0  # always add namespace end comment
 
 # Includes
-IncludeBlocks: Preserve  # include order may matter
-
-# Library macros
-# AttributeMacros:
-#   - MYSTD_HIDE_FROM_ABI
-# NamespaceMacros:
-#   - MYSTD_BEGIN_NAMESPACE_STD
-# StatementMacros:
-#   - MYSTD_END_NAMESPACE_STD
+SortIncludes: Never  # include order may matter
 ...

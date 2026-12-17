@@ -1,2 +1,2 @@
-# Standard library
-C++23, data oriented
+# Tfoedy's standard library
+
