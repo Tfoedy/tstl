@@ -46,7 +46,7 @@ PenaltyReturnTypeOnItsOwnLine: 1000  # keep return type with name
 
 # Alignment
 AlignTrailingComments:
-  Kind: Never
+  Kind: Always
 AlignEscapedNewlines: LeftWithLastLine
 
 # Empty lines

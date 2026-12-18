@@ -19,6 +19,8 @@ set(tstl_headers
     "src/tstl/assert.hpp"
     "src/tstl/bit.hpp"
     "src/tstl/utility.hpp"
+    "src/tstl/allocator.hpp"
+    "src/tstl/fixed_buffer.hpp"
 )
 set(tstl_sources
     "src/tstl/assert.cpp"

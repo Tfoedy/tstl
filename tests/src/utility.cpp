@@ -1,3 +1,7 @@
+// Note: this is AI gen
+// The priority is on writing the library. The tests will be reviewed/rewritten later on (maybe), for now, this is
+// alright.
+
 #include "doctest.h"
 
 #include <tstl/utility.hpp>

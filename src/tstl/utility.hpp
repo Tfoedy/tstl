@@ -32,14 +32,14 @@ namespace detail {
 template <class F>
 class defer {
 public:
-    explicit defer(F fn) noexcept : fn_(std::move(fn)) {}
-    ~defer() noexcept { fn_(); }
+    explicit defer(F fn) noexcept : m_fn(std::move(fn)) {}
+    ~defer() noexcept { m_fn(); }
 
     defer(const defer &) = delete;
     defer &operator=(const defer &) = delete;
 
 private:
-    F fn_;
+    F m_fn;
 };
 
 struct defer_tag {};
