@@ -1,5 +1,7 @@
 add_executable(tstl_tests
     src/main.cpp
+    src/bit.cpp
+    src/utility.cpp
 )
 
 # doctest.h inclusion

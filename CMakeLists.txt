@@ -17,6 +17,8 @@ set(tstl_headers
     "src/tstl/types.hpp"
     "src/tstl/platform.hpp"
     "src/tstl/assert.hpp"
+    "src/tstl/bit.hpp"
+    "src/tstl/utility.hpp"
 )
 set(tstl_sources
     "src/tstl/assert.cpp"

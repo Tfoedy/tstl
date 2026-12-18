@@ -24,6 +24,8 @@ using f32 = float;
 using f64 = double;
 
 using usize = std::size_t;
+using isize = std::ptrdiff_t;
+using uptr = std::uintptr_t;
 
 using byte = std::byte;
 } // namespace tstl

@@ -1,6 +1,6 @@
 /**
  * @file utility.hpp
- * @brief min,max, clamp
+ * @brief min,max, clamp, defer
  */
 
 #pragma once
@@ -22,9 +22,34 @@ constexpr T max(T a, T b) noexcept {
 }
 
 template <class T>
-constexpr T clamp(T a, T b, T c) noexcept {
-    TSTL_ASSERT(!(b < c));
+constexpr T clamp(T x, T lo, T hi) noexcept {
+    TSTL_ASSERT(!(hi < lo));
+    return x < lo ? lo : (hi < x ? hi : x);
 }
 
-namespace detail {} // namespace detail
+namespace detail {
+
+template <class F>
+class defer {
+public:
+    explicit defer(F fn) noexcept : fn_(std::move(fn)) {}
+    ~defer() noexcept { fn_(); }
+
+    defer(const defer &) = delete;
+    defer &operator=(const defer &) = delete;
+
+private:
+    F fn_;
+};
+
+struct defer_tag {};
+
+template <class F>
+defer<F> operator+(defer_tag, F fn) noexcept {
+    return defer<F>(std::move(fn));
+}
+
+} // namespace detail
 } // namespace tstl
+
+#define TSTL_DEFER auto TSTL_UNIQUE_NAME(tstl_defer_) = ::tstl::detail::defer_tag{} + [&]() noexcept
