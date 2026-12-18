@@ -62,6 +62,7 @@ gmon.out
 
 # Documentation
 docs/html/
+Res/
 
 # Editors
 *.swp

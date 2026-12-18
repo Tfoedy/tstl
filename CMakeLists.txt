@@ -14,12 +14,12 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Source files
 set(tstl_headers
-    "tstl/types.hpp"
-    "tstl/platform.hpp"
-    "tstl/assert.hpp"
+    "src/tstl/types.hpp"
+    "src/tstl/platform.hpp"
+    "src/tstl/assert.hpp"
 )
 set(tstl_sources
-    "tstl/assert.cpp"
+    "src/tstl/assert.cpp"
 )
 
 
@@ -27,7 +27,7 @@ set(tstl_sources
 add_library(tstl STATIC ${tstl_headers} ${tstl_sources})
 add_library(tstl::tstl ALIAS tstl)
 target_compile_features(tstl PUBLIC cxx_std_23)
-target_include_directories(tstl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(tstl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 # ---
 
 # Compiler flags

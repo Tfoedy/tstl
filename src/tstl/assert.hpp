@@ -5,6 +5,7 @@
  *
  */
 
+#pragma once
 #include "platform.hpp"
 
 #include <source_location>
