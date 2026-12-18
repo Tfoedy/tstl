@@ -16,9 +16,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(tstl_headers
     "tstl/types.hpp"
     "tstl/platform.hpp"
+    "tstl/assert.hpp"
 )
 set(tstl_sources
-    "tstl/tstl.cpp"
+    "tstl/assert.cpp"
 )
 
 
@@ -64,7 +65,9 @@ function(tstl_set_compiler_options target)
     endif()
 endfunction()
 tstl_set_compiler_options(tstl)
-
+if(EXISTS "/etc/NIXOS")
+    message(STATUS "[tstl]: Your build is reproducible.")
+endif()
 
 # Sanitizers
 # usage:
