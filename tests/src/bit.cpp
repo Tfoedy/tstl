@@ -35,6 +35,14 @@ static_assert(is_aligned(0u, 16u));
 static_assert(is_aligned(32u, 16u));
 static_assert(!is_aligned(33u, 16u));
 
+static_assert(align_padding(0u, 8u) == 0u);
+static_assert(align_padding(1u, 8u) == 7u);
+static_assert(align_padding(8u, 8u) == 0u);
+static_assert(align_padding(1012u, 8u) == 4u);
+static_assert(align_padding(1001u, 16u) == 7u);
+static_assert(align_padding(5u, 1u) == 0u);
+static_assert(align_padding(u8{250}, u8{4}) == u8{2});
+
 TEST_CASE("pointer alignment") {
     alignas(64) byte buf[128];
     byte *base = buf;
@@ -49,4 +57,9 @@ TEST_CASE("pointer alignment") {
     CHECK(align_down(base + 63, 64) == base);
     CHECK(align_down(base + 64, 64) == base + 64);
     CHECK(align_down(base + 70, 8) == base + 64);
+
+    CHECK(align_padding(base, 64) == 0);
+    CHECK(align_padding(base + 1, 64) == 63);
+    CHECK(align_padding(base + 12, 8) == 4);
+    CHECK(align_padding(base + 64, 64) == 0);
 }

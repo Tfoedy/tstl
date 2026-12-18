@@ -27,9 +27,30 @@ enum class alloc_mode : u8 {
     query_features   // raport which of these is support by the allocator
 };
 
+enum class alloc_flags : u8 {
+    none = 0,
+    non_zeroed = 1 << 0 // leave new memory uninitialized
+};
+
+constexpr bool has_flag(alloc_flags flags, alloc_flags flag) noexcept {
+    return (static_cast<u8>(flags) & static_cast<u8>(flag)) != 0;
+}
+
+// one bit per alloc_mode, written by query_features to the address in old_ptr
+using alloc_features = u32;
+
+constexpr alloc_features feature_bit(alloc_mode mode) noexcept {
+    return alloc_features{1} << static_cast<u32>(mode);
+}
+
+constexpr bool has_feature(alloc_features features, alloc_mode mode) noexcept {
+    return (features & feature_bit(mode)) != 0;
+}
+
 // everything a procedure needs to know about a request
 struct alloc_request {
     alloc_mode mode;          // what to do
+    alloc_flags flags;        // how to do it
     usize size;               // size wanted (or new size or resize)
     usize alignment;          // alignment wanted
     void *old_ptr;            // the existing block

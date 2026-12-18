@@ -37,6 +37,11 @@ constexpr bool is_aligned(T x, T align) noexcept {
     return (x & (align - 1)) == 0;
 }
 
+template <std::unsigned_integral T>
+constexpr T align_padding(T x, T align) noexcept {
+    return static_cast<T>(align_up(x, align) - x);
+}
+
 template <class T>
 T *align_down(T *ptr, uptr align) noexcept {
     return reinterpret_cast<T *>(align_down(reinterpret_cast<uptr>(ptr), align));
@@ -49,6 +54,10 @@ T *align_up(T *ptr, uptr align) noexcept {
 
 inline bool is_aligned(const void *ptr, uptr align) noexcept {
     return is_aligned(reinterpret_cast<uptr>(ptr), align);
+}
+
+inline uptr align_padding(const void *ptr, uptr align) noexcept {
+    return align_padding(reinterpret_cast<uptr>(ptr), align);
 }
 
 } // namespace tstl
