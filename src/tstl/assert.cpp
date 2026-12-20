@@ -3,7 +3,7 @@
  * @brief The default panic handler, panic() and the assertion failure path.
  */
 
-#include "assert.hpp"
+#include "tstl/assert.hpp"
 
 #include <cstdio>
 #include <cstdlib>

@@ -1,6 +1,6 @@
-#include "doctest.h"
-
 #include <tstl/bit.hpp>
+
+#include "doctest.h"
 
 #include <limits>
 

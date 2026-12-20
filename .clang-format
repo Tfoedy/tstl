@@ -55,6 +55,15 @@ KeepEmptyLines:
   AtStartOfBlock: false
 ShortNamespaceLines: 0  # always add namespace end comment
 
-# Includes
-SortIncludes: Never  # include order may matter
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^[<"]tstl/'   # tstl
+    Priority: 1
+  - Regex: '^"'           # other quoted (third party, e.g. doctest.h)
+    Priority: 2
+  - Regex: '^<.*\.h>'     # C and platform headers (windows.h, unistd.h)
+    Priority: 4
+  - Regex: '^<'           # C++ standard library
+    Priority: 3
 ...

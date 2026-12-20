@@ -1,6 +1,6 @@
-#include "doctest.h"
-
 #include <tstl/mem.hpp>
+
+#include "doctest.h"
 
 using namespace tstl;
 

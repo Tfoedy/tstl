@@ -1,8 +1,8 @@
-#include "doctest.h"
-
 #include <tstl/bit.hpp>
 #include <tstl/fixed_buffer.hpp>
 #include <tstl/mem.hpp>
+
+#include "doctest.h"
 
 using namespace tstl;
 

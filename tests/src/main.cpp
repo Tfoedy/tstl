@@ -1,7 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
-#include "doctest.h"
-
 #include <tstl/assert.hpp>
+
+#include "doctest.h"
 
 #include <string>
 
@@ -41,6 +41,7 @@ TEST_CASE("ASan poisoning") {
 #if TSTL_OS_POSIX
 # include <csignal>
 # include <cstdio>
+
 # include <sys/wait.h>
 # include <unistd.h>
 

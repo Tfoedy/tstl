@@ -8,11 +8,11 @@
  */
 
 #pragma once
-#include "allocator.hpp"
-#include "assert.hpp"
-#include "bit.hpp"
-#include "mem.hpp"
-#include "types.hpp"
+#include "tstl/allocator.hpp"
+#include "tstl/assert.hpp"
+#include "tstl/bit.hpp"
+#include "tstl/mem.hpp"
+#include "tstl/types.hpp"
 
 namespace tstl {
 

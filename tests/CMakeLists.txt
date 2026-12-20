@@ -4,6 +4,7 @@ add_executable(tstl_tests
     src/mem.cpp
     src/utility.cpp
     src/fixed_buffer.cpp
+    src/view.cpp
 )
 
 target_include_directories(tstl_tests SYSTEM PRIVATE include)

@@ -4,8 +4,8 @@
  */
 
 #pragma once
-#include "assert.hpp"
-#include "types.hpp"
+#include "tstl/assert.hpp"
+#include "tstl/types.hpp"
 
 #include <cstring>
 
