@@ -1,6 +1,10 @@
 /**
  * @file allocator.hpp
+ * @brief The allocator interface.
  *
+ *
+ * An allocator is a value of two pointers, a procedure and the instance it acts on. One
+ * procedure serves every request through alloc_mode.
  */
 
 #pragma once
@@ -11,32 +15,31 @@
 namespace tstl {
 
 enum class alloc_error : u8 {
-    none, // no error, success
+    none,
     out_of_memory,
     mode_unsupported,
-    invalid_pointer, // the pointer is not from this allocator
-    invalid_argument // bad size or alignment
+    invalid_pointer,
+    invalid_argument
 };
 
 enum class alloc_mode : u8 {
-    alloc,           // new block
-    free,            // release one block
-    free_all,        // release every block altogether
-    resize,          // change block's size, move if neede
-    resize_in_place, // change block's size, in place or faile
-    query_features   // raport which of these is support by the allocator
+    alloc,
+    free,
+    free_all,
+    resize,
+    resize_in_place,
+    query_features
 };
 
 enum class alloc_flags : u8 {
     none = 0,
-    non_zeroed = 1 << 0 // leave new memory uninitialized
+    non_zeroed = 1 << 0
 };
 
 constexpr bool has_flag(alloc_flags flags, alloc_flags flag) noexcept {
     return (static_cast<u8>(flags) & static_cast<u8>(flag)) != 0;
 }
 
-// one bit per alloc_mode, written by query_features to the address in old_ptr
 using alloc_features = u32;
 
 constexpr alloc_features feature_bit(alloc_mode mode) noexcept {
@@ -47,15 +50,14 @@ constexpr bool has_feature(alloc_features features, alloc_mode mode) noexcept {
     return (features & feature_bit(mode)) != 0;
 }
 
-// everything a procedure needs to know about a request
 struct alloc_request {
-    alloc_mode mode;          // what to do
-    alloc_flags flags;        // how to do it
-    usize size;               // size wanted (or new size or resize)
-    usize alignment;          // alignment wanted
-    void *old_ptr;            // the existing block
-    usize old_size;           // the current size of the block
-    std::source_location loc; // who asked
+    alloc_mode mode;
+    alloc_flags flags;
+    usize size;
+    usize alignment;
+    void *old_ptr;
+    usize old_size;
+    std::source_location loc;
 };
 
 struct [[nodiscard]] alloc_result {

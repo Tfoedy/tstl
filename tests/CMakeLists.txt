@@ -6,9 +6,9 @@ add_executable(tstl_tests
     src/fixed_buffer.cpp
 )
 
-# doctest.h inclusion
 target_include_directories(tstl_tests SYSTEM PRIVATE include)
 target_link_libraries(tstl_tests PRIVATE tstl::tstl)
+target_compile_definitions(tstl_tests PRIVATE DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS)
 
 tstl_set_compiler_options(tstl_tests)
 

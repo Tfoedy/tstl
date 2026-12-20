@@ -1,6 +1,4 @@
-# C++ development shell (GCC 16 + clang-based tooling for clangd / clang-format / clang-tidy).
-#
-#   nix flake init -t ~/.config/nixos-config#cppdev
+# tstl's nixos dev shell
 {
     description = "C++ development shell";
 
@@ -22,6 +20,11 @@
                     stdenv = pkgs.gcc16Stdenv;
                     gcc = stdenv.cc;
                     llvm = pkgs.llvmPackages_23;
+                    clang-only = pkgs.runCommand "clang-only-${llvm.clang.version}" { } ''
+                        mkdir -p $out/bin
+                        ln -s ${llvm.clang}/bin/clang $out/bin/clang
+                        ln -s ${llvm.clang}/bin/clang++ $out/bin/clang++
+                    '';
                 in
                 {
                     default = pkgs.mkShell.override { inherit stdenv; } {
@@ -31,12 +34,11 @@
                             pkgs.ninja
                             pkgs.ccache
                             pkgs.mold # opt-in per project: -DCMAKE_LINKER_TYPE=MOLD
+                            clang-only
 
-                            # Editor and static analysis
                             llvm.clang-tools
                             pkgs.include-what-you-use
 
-                            # llvm-symbolizer, llvm-mca, llvm-objdump, llvm-cxxfilt
                             llvm.llvm
 
                             # Debugging
@@ -50,7 +52,6 @@
                             pkgs.hyperfine
                             pkgs.bloaty
 
-                            # Coverage
                             pkgs.gcovr
                         ];
 

@@ -1,11 +1,10 @@
 /**
  * @file platform.hpp
- * @brief Performs platform discriminations; platform-specific macros.
+ * @brief Platform detection, build switches, comp specific macros.
  */
 
 #pragma once
 
-// Language version
 #if defined(_MSVC_LANG)
 # define TSTL_CPLUSPLUS _MSVC_LANG
 #else
@@ -16,7 +15,6 @@
 # error "tstl requires C++23."
 #endif
 
-// Operating system
 #if defined(_WIN32)
 # define TSTL_OS_WINDOWS 1
 # define TSTL_OS_LINUX 0
@@ -35,7 +33,6 @@
 
 #define TSTL_OS_POSIX (TSTL_OS_LINUX || TSTL_OS_MACOS)
 
-// Compiler
 #if defined(__clang__)
 # define TSTL_COMPILER_CLANG 1
 # define TSTL_COMPILER_MSVC 0
@@ -52,7 +49,6 @@
 # error "[tstl] Only gcc, clang and msvc are supported."
 #endif
 
-// Architecture
 #if defined(__x86_64__) || defined(_M_X64)
 # define TSTL_ARCH_X64 1
 # define TSTL_ARCH_ARM64 0
@@ -69,7 +65,6 @@
 # define TSTL_CACHE_LINE 64
 #endif
 
-// Build configuration
 #if !defined(TSTL_DEBUG)
 # if defined(NDEBUG)
 #  define TSTL_DEBUG 0
@@ -86,7 +81,6 @@
 # define TSTL_MEMORY_DEBUG TSTL_DEBUG
 #endif
 
-// AddressSanitizer
 #if defined(__SANITIZE_ADDRESS__)
 # define TSTL_ASAN 1
 #elif defined(__has_feature)
@@ -108,7 +102,6 @@ extern "C" void __asan_unpoison_memory_region(void const volatile *addr, decltyp
 # define TSTL_ASAN_UNPOISON(ptr, size) ((void)(ptr), (void)(size))
 #endif
 
-// Compiler helpers
 #if TSTL_COMPILER_MSVC
 # define TSTL_FORCE_INLINE __forceinline
 # define TSTL_NO_INLINE __declspec(noinline)
@@ -117,7 +110,6 @@ extern "C" void __asan_unpoison_memory_region(void const volatile *addr, decltyp
 # define TSTL_NO_INLINE __attribute__((noinline))
 #endif
 
-// MSVC and clang-cl ignore the standard spelling; _MSC_VER covers both.
 #if defined(_MSC_VER)
 # define TSTL_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
 #else
@@ -138,11 +130,10 @@ extern "C" void __asan_unpoison_memory_region(void const volatile *addr, decltyp
 # define TSTL_DEBUG_BREAK() __asm__ volatile("brk #0xf000")
 #endif
 
-// Preprocessor utilities
 #define TSTL_STRINGIFY_IMPL(x) #x
 #define TSTL_STRINGIFY(x) TSTL_STRINGIFY_IMPL(x)
 
 #define TSTL_CONCAT_IMPL(a, b) a##b
 #define TSTL_CONCAT(a, b) TSTL_CONCAT_IMPL(a, b)
 
-#define TSTL_UNIQUE_NAME(prefix) TSTL_CONCAT(prefix, __COUNTER__)
+#define TSTL_UNIQUE_NAME(prefix) TSTL_CONCAT(prefix, __LINE__)

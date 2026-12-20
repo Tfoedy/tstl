@@ -1,7 +1,6 @@
 /**
  * @file mem.hpp
- * @brief Raw byte operations: memcpy, memmove and memset
- *
+ * @brief Raw byte operations helper functions: copy_bytes, move_bytes, set_bytes and zero_bytes.
  */
 
 #pragma once

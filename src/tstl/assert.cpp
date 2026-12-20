@@ -1,6 +1,6 @@
 /**
  * @file assert.cpp
- * @brief Panics and assertions.
+ * @brief The default panic handler, panic() and the assertion failure path.
  */
 
 #include "assert.hpp"
@@ -35,15 +35,15 @@ void default_panic_handler(const char *message, std::source_location location) {
 #endif
 }
 
-panic_hndl g_panic_handler = default_panic_handler;
+panic_procedure g_panic_handler = default_panic_handler;
 
 } // namespace
 
-void set_panic_handler(panic_hndl handler) noexcept {
+void set_panic_handler(panic_procedure handler) noexcept {
     g_panic_handler = handler ? handler : default_panic_handler;
 }
 
-panic_hndl panic_handler() noexcept {
+panic_procedure panic_handler() noexcept {
     return g_panic_handler;
 }
 

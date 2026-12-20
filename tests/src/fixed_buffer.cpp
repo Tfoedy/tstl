@@ -1,81 +1,46 @@
-// Note: this is AI gen
-// The priority is on writing the library. The tests will be reviewed/rewritten later on (maybe), for now, this is
-// alright.
-
 #include "doctest.h"
 
 #include <tstl/bit.hpp>
 #include <tstl/fixed_buffer.hpp>
+#include <tstl/mem.hpp>
 
 using namespace tstl;
 
 namespace {
 
 constexpr byte dirty{0xCD};
+constexpr auto ok = alloc_error::none;
+constexpr auto oom = alloc_error::out_of_memory;
 
-struct fixture {
+struct fb_test {
     alignas(64) byte buf[256];
     fixed_buffer fb{buf, sizeof buf};
-    allocator a = fb.to_allocator();
 
-    fixture() {
-        for (byte &b : buf) {
-            b = dirty;
-        }
+    fb_test() { set_bytes(buf, dirty, sizeof buf); }
+
+    TSTL_NO_INLINE alloc_result
+    request(alloc_mode mode, usize size, usize align, void *old, usize old_size, alloc_flags flags) {
+        const allocator a = fb.to_allocator();
+        return a.procedure(a.data, {mode, flags, size, align, old, old_size, std::source_location::current()});
+    }
+    alloc_result alloc(usize size, usize align = 1, alloc_flags flags = alloc_flags::none) {
+        return request(alloc_mode::alloc, size, align, nullptr, 0, flags);
+    }
+    alloc_result free(void *p, usize size, usize align = 1) {
+        return request(alloc_mode::free, 0, align, p, size, alloc_flags::none);
+    }
+    alloc_result free_all() { return request(alloc_mode::free_all, 0, 1, nullptr, 0, alloc_flags::none); }
+    alloc_result resize(void *p, usize old_size, usize size, usize align = 1, alloc_flags flags = alloc_flags::none) {
+        return request(alloc_mode::resize, size, align, p, old_size, flags);
+    }
+    alloc_result resize_in_place(void *p, usize old_size, usize size) {
+        return request(alloc_mode::resize_in_place, size, 1, p, old_size, alloc_flags::none);
     }
 };
 
-TSTL_NO_INLINE alloc_result
-call(allocator a, alloc_mode mode, usize size, usize alignment, void *old_ptr, usize old_size, alloc_flags flags) {
-    const alloc_request req{
-        .mode = mode,
-        .flags = flags,
-        .size = size,
-        .alignment = alignment,
-        .old_ptr = old_ptr,
-        .old_size = old_size,
-        .loc = std::source_location::current(),
-    };
-    return a.procedure(a.data, req);
-}
-
-alloc_result req_alloc(allocator a, usize size, usize alignment = 1, alloc_flags flags = alloc_flags::none) {
-    return call(a, alloc_mode::alloc, size, alignment, nullptr, 0, flags);
-}
-
-alloc_result req_free(allocator a, void *ptr, usize size, usize alignment = 1) {
-    return call(a, alloc_mode::free, 0, alignment, ptr, size, alloc_flags::none);
-}
-
-alloc_result req_free_all(allocator a) {
-    return call(a, alloc_mode::free_all, 0, 1, nullptr, 0, alloc_flags::none);
-}
-
-alloc_result req_resize(
-    allocator a,
-    void *ptr,
-    usize old_size,
-    usize size,
-    usize alignment = 1,
-    alloc_flags flags = alloc_flags::none) {
-    return call(a, alloc_mode::resize, size, alignment, ptr, old_size, flags);
-}
-
-alloc_result req_resize_in_place(allocator a, void *ptr, usize old_size, usize size, usize alignment = 1) {
-    return call(a, alloc_mode::resize_in_place, size, alignment, ptr, old_size, alloc_flags::none);
-}
-
-void fill(void *ptr, usize size, byte value) {
-    auto *p = static_cast<byte *>(ptr);
-    for (usize i = 0; i < size; ++i) {
-        p[i] = value;
-    }
-}
-
-bool all_equal(const void *ptr, usize size, byte value) {
-    const auto *p = static_cast<const byte *>(ptr);
-    for (usize i = 0; i < size; ++i) {
-        if (p[i] != value) {
+bool filled(const void *p, usize n, byte value) {
+    for (usize i = 0; i < n; ++i) {
+        if (static_cast<const byte *>(p)[i] != value) {
             return false;
         }
     }
@@ -84,363 +49,193 @@ bool all_equal(const void *ptr, usize size, byte value) {
 
 } // namespace
 
-TEST_CASE("fixed_buffer hands out consecutive blocks") {
-    fixture f;
-    const alloc_result r1 = req_alloc(f.a, 16);
-    const alloc_result r2 = req_alloc(f.a, 16);
+TEST_CASE("alloc bumps through the buffer until it is full") {
+    fb_test t;
+    CHECK(t.alloc(16).ptr == t.buf);
+    CHECK(t.alloc(16).ptr == t.buf + 16);
 
-    REQUIRE(r1.err == alloc_error::none);
-    REQUIRE(r2.err == alloc_error::none);
-    CHECK(r1.ptr == f.buf);
-    CHECK(r2.ptr == f.buf + 16);
+    const alloc_result full = t.alloc(225);
+    CHECK(full.err == oom);
+    CHECK(full.ptr == nullptr);
+    CHECK(t.alloc(static_cast<usize>(-1)).err == oom);
+
+    CHECK(t.alloc(224).ptr == t.buf + 32);
+    CHECK(t.alloc(1).err == oom);
 }
 
-TEST_CASE("fixed_buffer blocks do not overlap") {
-    fixture f;
-    void *p1 = req_alloc(f.a, 16).ptr;
-    void *p2 = req_alloc(f.a, 16).ptr;
-    REQUIRE(p1 != nullptr);
-    REQUIRE(p2 != nullptr);
-
-    fill(p1, 16, byte{0xAA});
-    fill(p2, 16, byte{0x55});
-    CHECK(all_equal(p1, 16, byte{0xAA}));
-    CHECK(all_equal(p2, 16, byte{0x55}));
-}
-
-TEST_CASE("fixed_buffer can be filled exactly") {
-    fixture f;
-    CHECK(req_alloc(f.a, sizeof f.buf).err == alloc_error::none);
-
-    const alloc_result r = req_alloc(f.a, 1);
-    CHECK(r.err == alloc_error::out_of_memory);
+TEST_CASE("alloc of size zero is null without error") {
+    fb_test t;
+    const alloc_result r = t.alloc(0);
+    CHECK(r.err == ok);
     CHECK(r.ptr == nullptr);
 }
 
-TEST_CASE("fixed_buffer reports out_of_memory and stays usable") {
-    fixture f;
-    REQUIRE(req_alloc(f.a, 240).err == alloc_error::none);
+TEST_CASE("new memory is zeroed unless non_zeroed is passed") {
+    fb_test t;
+    CHECK(filled(t.alloc(32).ptr, 32, byte{0}));
+    CHECK(filled(t.alloc(32, 1, alloc_flags::non_zeroed).ptr, 32, dirty));
 
-    const alloc_result big = req_alloc(f.a, 32);
-    CHECK(big.err == alloc_error::out_of_memory);
-    CHECK(big.ptr == nullptr);
-
-    const alloc_result small = req_alloc(f.a, 16);
-    CHECK(small.err == alloc_error::none);
-    CHECK(small.ptr == f.buf + 240);
+    REQUIRE(t.free_all().err == ok);
+    void *p = t.alloc(32, 1, alloc_flags::non_zeroed).ptr;
+    set_bytes(p, byte{0xAA}, 32);
+    REQUIRE(t.free(p, 32).err == ok);
+    CHECK(filled(t.alloc(32).ptr, 32, byte{0}));
 }
 
-TEST_CASE("fixed_buffer rejects a size that would overflow the offset") {
-    fixture f;
-    REQUIRE(req_alloc(f.a, 16).err == alloc_error::none);
-    CHECK(req_alloc(f.a, static_cast<usize>(-1)).err == alloc_error::out_of_memory);
+TEST_CASE("alignment pads the cursor and the padding counts against capacity") {
+    fb_test t;
+    REQUIRE(t.alloc(1).ptr == t.buf);
+    CHECK(t.alloc(241, 16).err == oom);
+    CHECK(t.alloc(240, 16).ptr == t.buf + 16);
 }
 
-TEST_CASE("fixed_buffer returns null without error for size zero") {
-    fixture f;
-    const alloc_result r = req_alloc(f.a, 0);
-    CHECK(r.err == alloc_error::none);
-    CHECK(r.ptr == nullptr);
-    CHECK(req_alloc(f.a, 16).ptr == f.buf);
-}
-
-TEST_CASE("fixed_buffer zeroes new blocks unless asked not to") {
-    fixture f;
-    void *zeroed = req_alloc(f.a, 32).ptr;
-    void *raw = req_alloc(f.a, 32, 1, alloc_flags::non_zeroed).ptr;
-    REQUIRE(zeroed != nullptr);
-    REQUIRE(raw != nullptr);
-
-    CHECK(all_equal(zeroed, 32, byte{0}));
-    CHECK(all_equal(raw, 32, dirty));
-}
-
-TEST_CASE("fixed_buffer zeroes reused memory") {
-    fixture f;
-    void *p = req_alloc(f.a, 32).ptr;
-    fill(p, 32, byte{0xAA});
-    REQUIRE(req_free_all(f.a).err == alloc_error::none);
-
-    void *q = req_alloc(f.a, 32).ptr;
-    REQUIRE(q == p);
-    CHECK(all_equal(q, 32, byte{0}));
-}
-
-TEST_CASE("fixed_buffer inserts padding for alignment") {
-    fixture f;
-    REQUIRE(req_alloc(f.a, 1).ptr == f.buf);
-
-    const alloc_result r = req_alloc(f.a, 8, 16);
-    REQUIRE(r.err == alloc_error::none);
-    CHECK(r.ptr == f.buf + 16);
-}
-
-TEST_CASE("fixed_buffer packs blocks tightly with alignment 1") {
-    fixture f;
-    CHECK(req_alloc(f.a, 1).ptr == f.buf);
-    CHECK(req_alloc(f.a, 1).ptr == f.buf + 1);
-}
-
-TEST_CASE("fixed_buffer counts padding against capacity") {
-    fixture f;
-    REQUIRE(req_alloc(f.a, 1).err == alloc_error::none);
-
-    CHECK(req_alloc(f.a, 241, 16).err == alloc_error::out_of_memory);
-    CHECK(req_alloc(f.a, 240, 16).ptr == f.buf + 16);
-}
-
-TEST_CASE("fixed_buffer aligns the address even when the buffer is unaligned") {
-    alignas(64) byte buf[64];
+TEST_CASE("every power-of-two alignment is honoured, even from an unaligned buffer") {
+    alignas(128) byte buf[1024];
     fixed_buffer fb(buf + 1, sizeof buf - 1);
     const allocator a = fb.to_allocator();
 
-    const alloc_result r = req_alloc(a, 4, 8);
-    REQUIRE(r.err == alloc_error::none);
-    CHECK(is_aligned(r.ptr, 8));
-    CHECK(r.ptr == buf + 8);
-}
-
-TEST_CASE("fixed_buffer honours every power-of-two alignment") {
-    fixture f;
-    for (usize alignment = 1; alignment <= 64; alignment *= 2) {
-        REQUIRE(req_alloc(f.a, 1).err == alloc_error::none);
-        const alloc_result r = req_alloc(f.a, 1, alignment);
-        REQUIRE(r.err == alloc_error::none);
-        CHECK(is_aligned(r.ptr, alignment));
+    for (usize align = 1; align <= 128; align *= 2) {
+        const alloc_result r = a.procedure(a.data, {alloc_mode::alloc, alloc_flags::none, 1, align, nullptr, 0, {}});
+        REQUIRE(r.err == ok);
+        CHECK(is_aligned(r.ptr, align));
     }
 }
 
-TEST_CASE("fixed_buffer rejects alignments that are not powers of two") {
-    fixture f;
-    for (usize alignment : {usize{0}, usize{3}, usize{12}}) {
-        const alloc_result r = req_alloc(f.a, 8, alignment);
+TEST_CASE("free gives back only the most recent block") {
+    fb_test t;
+    void *a = t.alloc(16).ptr;
+    void *b = t.alloc(16).ptr;
+
+    CHECK(t.free(a, 16).err == ok);
+    CHECK(t.free(b, 16).err == ok);
+    CHECK(t.alloc(16).ptr == b);
+    CHECK(t.free(nullptr, 0).err == ok);
+
+    for (int i = 0; i < 1000; ++i) {
+        void *p = t.alloc(128, 16).ptr;
+        REQUIRE(p != nullptr);
+        REQUIRE(t.free(p, 128, 16).err == ok);
+    }
+}
+
+TEST_CASE("free_all starts over") {
+    fb_test t;
+    REQUIRE(t.alloc(200).err == ok);
+    CHECK(t.free_all().err == ok);
+    CHECK(t.alloc(256).ptr == t.buf);
+}
+
+TEST_CASE("misuse is reported, not acted on") {
+    fb_test t;
+    byte other[16];
+    REQUIRE(t.alloc(64).err == ok);
+
+    for (usize align : {usize{0}, usize{3}, usize{12}}) {
+        const alloc_result r = t.alloc(8, align);
         CHECK(r.err == alloc_error::invalid_argument);
         CHECK(r.ptr == nullptr);
     }
+    CHECK(t.free(t.buf, 8, 3).err == alloc_error::invalid_argument);
+
+    CHECK(t.free(other, 16).err == alloc_error::invalid_pointer);
+    CHECK(t.free(t.buf + 64, 16).err == alloc_error::invalid_pointer);
+    CHECK(t.free(t.buf, 100).err == alloc_error::invalid_pointer);
+    CHECK(t.free(t.buf + 1, 8, 16).err == alloc_error::invalid_pointer);
+    CHECK(t.alloc(1).ptr == t.buf + 64);
 }
 
-TEST_CASE("fixed_buffer reuses the most recent block after freeing it") {
-    fixture f;
-    void *p1 = req_alloc(f.a, 16).ptr;
-    void *p2 = req_alloc(f.a, 16).ptr;
-    REQUIRE(p1 != nullptr);
-    REQUIRE(p2 != nullptr);
+TEST_CASE("resize follows the null table") {
+    fb_test t;
+    const alloc_result fresh = t.resize(nullptr, 0, 16);
+    CHECK(fresh.ptr == t.buf);
+    CHECK(filled(fresh.ptr, 16, byte{0}));
 
-    CHECK(req_free(f.a, p2, 16).err == alloc_error::none);
-    CHECK(req_alloc(f.a, 16).ptr == p2);
+    CHECK(t.resize(fresh.ptr, 16, 16).ptr == fresh.ptr);
+
+    const alloc_result gone = t.resize(fresh.ptr, 16, 0);
+    CHECK(gone.err == ok);
+    CHECK(gone.ptr == nullptr);
+    CHECK(t.alloc(1).ptr == t.buf);
 }
 
-TEST_CASE("fixed_buffer treats freeing an older block as a no-op") {
-    fixture f;
-    void *p1 = req_alloc(f.a, 16).ptr;
-    void *p2 = req_alloc(f.a, 16).ptr;
-    REQUIRE(p1 != nullptr);
-    REQUIRE(p2 != nullptr);
+TEST_CASE("resize grows and shrinks the most recent block in place") {
+    fb_test t;
+    void *p = t.alloc(16).ptr;
+    set_bytes(p, byte{0xAA}, 16);
 
-    CHECK(req_free(f.a, p1, 16).err == alloc_error::none);
-    CHECK(req_alloc(f.a, 16).ptr == f.buf + 32);
+    REQUIRE(t.resize(p, 16, 48).ptr == p);
+    CHECK(filled(p, 16, byte{0xAA}));
+    CHECK(filled(static_cast<byte *>(p) + 16, 32, byte{0}));
+
+    REQUIRE(t.resize(p, 48, 64, 1, alloc_flags::non_zeroed).ptr == p);
+    CHECK(filled(static_cast<byte *>(p) + 48, 16, dirty));
+
+    REQUIRE(t.resize(p, 64, 8).ptr == p);
+    CHECK(t.alloc(1).ptr == t.buf + 8);
 }
 
-TEST_CASE("fixed_buffer never runs out when a temporary is freed every time") {
-    fixture f;
-    for (int i = 0; i < 1000; ++i) {
-        void *p = req_alloc(f.a, 128, 16).ptr;
-        REQUIRE(p != nullptr);
-        REQUIRE(req_free(f.a, p, 128, 16).err == alloc_error::none);
-    }
+TEST_CASE("resize of an older block shrinks in place and moves to grow") {
+    fb_test t;
+    void *p = t.alloc(32).ptr;
+    set_bytes(p, byte{0xAA}, 32);
+    REQUIRE(t.alloc(16).err == ok);
+
+    REQUIRE(t.resize(p, 32, 16).ptr == p);
+    CHECK(t.alloc(1).ptr == t.buf + 48);
+
+    const alloc_result moved = t.resize(p, 16, 32, 16);
+    REQUIRE(moved.err == ok);
+    CHECK(moved.ptr == t.buf + 64);
+    CHECK(filled(moved.ptr, 16, byte{0xAA}));
+    CHECK(filled(static_cast<byte *>(moved.ptr) + 16, 16, byte{0}));
 }
 
-TEST_CASE("fixed_buffer ignores freeing null") {
-    fixture f;
-    CHECK(req_free(f.a, nullptr, 0).err == alloc_error::none);
-}
+TEST_CASE("a failed resize leaves the block and the cursor untouched") {
+    fb_test t;
+    void *p = t.alloc(16).ptr;
+    set_bytes(p, byte{0xAA}, 16);
 
-TEST_CASE("fixed_buffer rejects pointers it does not own") {
-    fixture f;
-    byte other[16];
-    REQUIRE(req_alloc(f.a, 16).err == alloc_error::none);
-
-    CHECK(req_free(f.a, other, 16).err == alloc_error::invalid_pointer);
-    CHECK(req_free(f.a, f.buf + 32, 16).err == alloc_error::invalid_pointer);
-    CHECK(req_free(f.a, f.buf, 100).err == alloc_error::invalid_pointer);
-}
-
-TEST_CASE("fixed_buffer rejects a block that does not have its stated alignment") {
-    fixture f;
-    REQUIRE(req_alloc(f.a, 64).err == alloc_error::none);
-    CHECK(req_free(f.a, f.buf + 1, 8, 16).err == alloc_error::invalid_pointer);
-    CHECK(req_free(f.a, f.buf, 8, 3).err == alloc_error::invalid_argument);
-}
-
-TEST_CASE("fixed_buffer free_all starts over") {
-    fixture f;
-    void *p1 = req_alloc(f.a, 16).ptr;
-    REQUIRE(req_alloc(f.a, 64).err == alloc_error::none);
-
-    CHECK(req_free_all(f.a).err == alloc_error::none);
-    CHECK(req_alloc(f.a, 16).ptr == p1);
-}
-
-TEST_CASE("fixed_buffer resize of null allocates") {
-    fixture f;
-    const alloc_result r = req_resize(f.a, nullptr, 0, 16);
-    CHECK(r.err == alloc_error::none);
-    CHECK(r.ptr == f.buf);
-    CHECK(all_equal(r.ptr, 16, byte{0}));
-}
-
-TEST_CASE("fixed_buffer resize to zero frees") {
-    fixture f;
-    void *p = req_alloc(f.a, 16).ptr;
-
-    const alloc_result r = req_resize(f.a, p, 16, 0);
-    CHECK(r.err == alloc_error::none);
+    const alloc_result r = t.resize(p, 16, 1024);
+    CHECK(r.err == oom);
     CHECK(r.ptr == nullptr);
-    CHECK(req_alloc(f.a, 16).ptr == p);
+    CHECK(filled(p, 16, byte{0xAA}));
+    CHECK(t.alloc(1).ptr == t.buf + 16);
 }
 
-TEST_CASE("fixed_buffer resize to the same size keeps the block") {
-    fixture f;
-    void *p = req_alloc(f.a, 16).ptr;
-    const alloc_result r = req_resize(f.a, p, 16, 16);
-    CHECK(r.err == alloc_error::none);
-    CHECK(r.ptr == p);
-}
+TEST_CASE("resize_in_place never moves") {
+    fb_test t;
+    void *a = t.alloc(16).ptr;
+    set_bytes(a, byte{0xAA}, 16);
+    void *b = t.alloc(16).ptr;
 
-TEST_CASE("fixed_buffer grows the most recent block in place") {
-    fixture f;
-    void *p = req_alloc(f.a, 16).ptr;
-    fill(p, 16, byte{0xAA});
+    CHECK(t.resize_in_place(b, 16, 32).ptr == b);
+    CHECK(t.resize_in_place(b, 32, 8).ptr == b);
+    CHECK(t.resize_in_place(a, 16, 8).ptr == a);
 
-    const alloc_result r = req_resize(f.a, p, 16, 48);
-    REQUIRE(r.err == alloc_error::none);
-    CHECK(r.ptr == p);
-    CHECK(all_equal(p, 16, byte{0xAA}));
-    CHECK(all_equal(static_cast<byte *>(p) + 16, 32, byte{0}));
-    CHECK(req_alloc(f.a, 1).ptr == f.buf + 48);
-}
-
-TEST_CASE("fixed_buffer leaves the grown tail alone with non_zeroed") {
-    fixture f;
-    void *p = req_alloc(f.a, 16).ptr;
-
-    const alloc_result r = req_resize(f.a, p, 16, 48, 1, alloc_flags::non_zeroed);
-    REQUIRE(r.ptr == p);
-    CHECK(all_equal(static_cast<byte *>(p) + 16, 32, dirty));
-}
-
-TEST_CASE("fixed_buffer shrinks the most recent block and gives the space back") {
-    fixture f;
-    void *p = req_alloc(f.a, 64).ptr;
-
-    const alloc_result r = req_resize(f.a, p, 64, 16);
-    CHECK(r.err == alloc_error::none);
-    CHECK(r.ptr == p);
-    CHECK(req_alloc(f.a, 1).ptr == f.buf + 16);
-}
-
-TEST_CASE("fixed_buffer shrinks an older block without moving it") {
-    fixture f;
-    void *p = req_alloc(f.a, 64).ptr;
-    REQUIRE(req_alloc(f.a, 16).err == alloc_error::none);
-
-    const alloc_result r = req_resize(f.a, p, 64, 16);
-    CHECK(r.err == alloc_error::none);
-    CHECK(r.ptr == p);
-    CHECK(req_alloc(f.a, 1).ptr == f.buf + 80);
-}
-
-TEST_CASE("fixed_buffer moves an older block to grow it") {
-    fixture f;
-    void *p = req_alloc(f.a, 16).ptr;
-    fill(p, 16, byte{0xAA});
-    REQUIRE(req_alloc(f.a, 16).err == alloc_error::none);
-
-    const alloc_result r = req_resize(f.a, p, 16, 32, 16);
-    REQUIRE(r.err == alloc_error::none);
-    CHECK(r.ptr == f.buf + 32);
-    CHECK(all_equal(r.ptr, 16, byte{0xAA}));
-    CHECK(all_equal(static_cast<byte *>(r.ptr) + 16, 16, byte{0}));
-}
-
-TEST_CASE("fixed_buffer failed resize leaves the block untouched") {
-    fixture f;
-    void *p = req_alloc(f.a, 16).ptr;
-    fill(p, 16, byte{0xAA});
-
-    const alloc_result r = req_resize(f.a, p, 16, 1024);
-    CHECK(r.err == alloc_error::out_of_memory);
+    const alloc_result r = t.resize_in_place(a, 8, 32);
+    CHECK(r.err == oom);
     CHECK(r.ptr == nullptr);
-    CHECK(all_equal(p, 16, byte{0xAA}));
-    CHECK(req_alloc(f.a, 1).ptr == f.buf + 16);
+    CHECK(filled(a, 8, byte{0xAA}));
+
+    CHECK(t.resize_in_place(nullptr, 0, 16).err == alloc_error::invalid_argument);
+    CHECK(t.resize_in_place(b, 8, 0).err == alloc_error::invalid_argument);
 }
 
-TEST_CASE("fixed_buffer resize_in_place grows the most recent block") {
-    fixture f;
-    void *p = req_alloc(f.a, 16).ptr;
-    const alloc_result r = req_resize_in_place(f.a, p, 16, 32);
-    CHECK(r.err == alloc_error::none);
-    CHECK(r.ptr == p);
-}
-
-TEST_CASE("fixed_buffer resize_in_place refuses to move an older block") {
-    fixture f;
-    void *p = req_alloc(f.a, 16).ptr;
-    fill(p, 16, byte{0xAA});
-    REQUIRE(req_alloc(f.a, 16).err == alloc_error::none);
-
-    const alloc_result r = req_resize_in_place(f.a, p, 16, 32);
-    CHECK(r.err == alloc_error::out_of_memory);
-    CHECK(r.ptr == nullptr);
-    CHECK(all_equal(p, 16, byte{0xAA}));
-    CHECK(req_alloc(f.a, 1).ptr == f.buf + 32);
-}
-
-TEST_CASE("fixed_buffer resize_in_place shrinks without moving") {
-    fixture f;
-    void *p = req_alloc(f.a, 32).ptr;
-    const alloc_result r = req_resize_in_place(f.a, p, 32, 8);
-    CHECK(r.err == alloc_error::none);
-    CHECK(r.ptr == p);
-}
-
-TEST_CASE("fixed_buffer resize_in_place needs an existing block and a size") {
-    fixture f;
-    void *p = req_alloc(f.a, 16).ptr;
-    CHECK(req_resize_in_place(f.a, nullptr, 0, 16).err == alloc_error::invalid_argument);
-    CHECK(req_resize_in_place(f.a, p, 16, 0).err == alloc_error::invalid_argument);
-}
-
-TEST_CASE("fixed_buffer reports every mode as supported") {
-    fixture f;
+TEST_CASE("query_features reports every mode") {
+    fb_test t;
     alloc_features features = 0;
-    const alloc_result r = call(f.a, alloc_mode::query_features, 0, 1, &features, 0, alloc_flags::none);
-    REQUIRE(r.err == alloc_error::none);
-
-    for (alloc_mode mode :
-         {alloc_mode::alloc,
-          alloc_mode::free,
-          alloc_mode::free_all,
-          alloc_mode::resize,
-          alloc_mode::resize_in_place,
-          alloc_mode::query_features}) {
-        CHECK(has_feature(features, mode));
+    REQUIRE(t.request(alloc_mode::query_features, 0, 1, &features, 0, alloc_flags::none).err == ok);
+    for (u32 mode = 0; mode <= static_cast<u32>(alloc_mode::query_features); ++mode) {
+        CHECK(has_feature(features, static_cast<alloc_mode>(mode)));
     }
-}
-
-TEST_CASE("fixed_buffer query_features needs somewhere to write") {
-    fixture f;
     CHECK(
-        call(f.a, alloc_mode::query_features, 0, 1, nullptr, 0, alloc_flags::none).err
+        t.request(alloc_mode::query_features, 0, 1, nullptr, 0, alloc_flags::none).err
         == alloc_error::invalid_argument);
 }
 
-TEST_CASE("fixed_buffer handles compare equal only for the same buffer") {
-    alignas(16) byte buf1[16];
-    alignas(16) byte buf2[16];
-    fixed_buffer fb1(buf1, sizeof buf1);
-    fixed_buffer fb2(buf2, sizeof buf2);
-
-    CHECK(fb1.to_allocator() == fb1.to_allocator());
-    CHECK_FALSE(fb1.to_allocator() == fb2.to_allocator());
+TEST_CASE("allocators compare equal only for the same buffer") {
+    fb_test t1;
+    fb_test t2;
+    CHECK(t1.fb.to_allocator() == t1.fb.to_allocator());
+    CHECK_FALSE(t1.fb.to_allocator() == t2.fb.to_allocator());
 }

@@ -1,6 +1,7 @@
 /**
  * @file utility.hpp
- * @brief min,max, clamp, defer
+ * @brief min, max, clamp and TSTL_DEFER.
+ * to-do: rewrite defer
  */
 
 #pragma once

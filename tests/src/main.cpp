@@ -1,7 +1,3 @@
-// Note: this is AI gen
-// The priority is on writing the library. The tests will be reviewed/rewritten later on (maybe), for now, this is
-// alright.
-
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest.h"
 
@@ -48,13 +44,12 @@ TEST_CASE("ASan poisoning") {
 # include <sys/wait.h>
 # include <unistd.h>
 
-// Runs fn in a child process. Returns what it wrote to stderr if it aborted, "" otherwise.
 template <class F>
 std::string stderr_of_abort(F fn) {
     int fds[2];
     REQUIRE(pipe(fds) == 0);
     if (fork() == 0) {
-        std::signal(SIGABRT, SIG_DFL); // replace doctest's crash handler
+        std::signal(SIGABRT, SIG_DFL);
         dup2(fds[1], STDERR_FILENO);
         fn();
         _exit(0);

@@ -1,10 +1,12 @@
 /**
  * @file fixed_buffer.hpp
- * @brief Bump allocator over a caller-provided buffer; the reference implementation of the allocator contract.
+ * @brief Bump allocator over a provided buffer. This is the reference implementation of the allocator contract.
  *
- * Hands out consecutive blocks from a fixed buffer by moving a cursor forward. Only the most recent
- * block can be freed, grown or shrunk in place; older blocks stay used until free_all.
+ * Hands out consecutive blocks by moving a cursor forward. Only the most recent block can be freed, grown or shrunk in
+ * place. Freeing an older block succeeds as a no operation, and resize copies a growing older block to a new one, while
+ * the old space stays used until free_all.
  */
+
 #pragma once
 #include "allocator.hpp"
 #include "assert.hpp"
@@ -15,11 +17,8 @@
 namespace tstl {
 
 class fixed_buffer {
-    // start of the memory
     byte *m_buffer;
-    // size in bytes
     usize m_capacity;
-    // used so far
     usize m_offset = 0;
 
 public:
@@ -54,12 +53,10 @@ private:
         TSTL_UNREACHABLE();
     }
 
-    // offset of a pointer already known to be inside the buffer
     usize offset_of(const void *ptr) const noexcept {
         return reinterpret_cast<uptr>(ptr) - reinterpret_cast<uptr>(m_buffer);
     }
 
-    // the block [ptr, ptr + size) lies inside the used part of the buffer
     bool owns(const void *ptr, usize size) const noexcept {
         const uptr start = reinterpret_cast<uptr>(m_buffer);
         const uptr address = reinterpret_cast<uptr>(ptr);
@@ -69,10 +66,8 @@ private:
         return size <= m_offset - (address - start);
     }
 
-    // the block ends exactly at the cursor, so it can grow, shrink or be freed for real
     bool is_last(const void *ptr, usize size) const noexcept { return offset_of(ptr) + size == m_offset; }
 
-    // checks shared by every mode that receives an existing block
     alloc_error check_block(const alloc_request &req) const noexcept {
         if (!is_pow2(req.alignment)) {
             return alloc_error::invalid_argument;

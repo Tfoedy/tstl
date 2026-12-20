@@ -11,6 +11,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 # Source files
 set(tstl_headers
@@ -34,6 +35,39 @@ add_library(tstl::tstl ALIAS tstl)
 target_compile_features(tstl PUBLIC cxx_std_23)
 target_include_directories(tstl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 # ---
+
+# Build type
+set(TSTL_DEBUG "AUTO" CACHE STRING "tstl debug build: AUTO (on in Debug), ON, OFF")
+set(TSTL_ASSERTS "AUTO" CACHE STRING "TSTL_ASSERT checks: AUTO (follows TSTL_DEBUG), ON, OFF")
+set(TSTL_MEMORY_DEBUG "AUTO" CACHE STRING "Allocator debug checks: AUTO (follows TSTL_DEBUG), ON, OFF")
+foreach(tstl_switch TSTL_DEBUG TSTL_ASSERTS TSTL_MEMORY_DEBUG)
+    set_property(CACHE ${tstl_switch} PROPERTY STRINGS AUTO ON OFF)
+endforeach()
+
+function(tstl_switch_value out value auto_expr)
+    if(value STREQUAL "AUTO")
+        set(${out} "${auto_expr}" PARENT_SCOPE)
+    elseif(value STREQUAL "ON")
+        set(${out} "1" PARENT_SCOPE)
+    else()
+        set(${out} "0" PARENT_SCOPE)
+    endif()
+endfunction()
+
+foreach(tstl_switch TSTL_DEBUG TSTL_ASSERTS TSTL_MEMORY_DEBUG)
+    if(NOT ${tstl_switch} MATCHES "^(AUTO|ON|OFF)$")
+        message(FATAL_ERROR "[tstl]: ${tstl_switch} must be AUTO, ON or OFF, not '${${tstl_switch}}'")
+    endif()
+endforeach()
+
+tstl_switch_value(tstl_debug_value "${TSTL_DEBUG}" "$<CONFIG:Debug>")
+tstl_switch_value(tstl_asserts_value "${TSTL_ASSERTS}" "${tstl_debug_value}")
+tstl_switch_value(tstl_memory_debug_value "${TSTL_MEMORY_DEBUG}" "${tstl_debug_value}")
+
+target_compile_definitions(tstl PUBLIC
+    TSTL_DEBUG=${tstl_debug_value}
+    TSTL_ASSERTS=${tstl_asserts_value}
+    TSTL_MEMORY_DEBUG=${tstl_memory_debug_value})
 
 # Compiler flags
 set(tstl_gcc_opt

@@ -1,7 +1,6 @@
 /**
  * @file types.hpp
- * @brief Common type aliases.
- *
+ * @brief Typedefs used in the project.
  */
 
 #pragma once

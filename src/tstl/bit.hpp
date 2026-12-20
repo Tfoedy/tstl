@@ -1,7 +1,6 @@
 /**
  * @file bit.hpp
- * @brief Power of two and alignment helpers I deem will be useful later on.
- *
+ * @brief Power or two and alignment operations on uint and pointers.
  */
 
 #pragma once
