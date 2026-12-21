@@ -1,0 +1,3 @@
+add_executable(tstl_example_memory memory_1211226.cpp)
+target_link_libraries(tstl_example_memory PRIVATE tstl::tstl)
+tstl_set_compiler_options(tstl_example_memory)
