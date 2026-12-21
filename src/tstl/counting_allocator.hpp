@@ -1,5 +1,5 @@
 /**
- * @file counting.hpp
+ * @file counting_allocator.hpp
  * @brief Wrapper that passes every request to a parent allocator and counts what its callers ask for.
  *
  */
@@ -54,39 +54,50 @@ private:
     void count(const alloc_request &req) noexcept {
         switch (req.mode) {
             case alloc_mode::alloc:
-                if (req.size != 0) {
-                    ++m_counts.allocs;
-                    add(req.size);
-                }
+                count_alloc(req.size);
                 return;
             case alloc_mode::free:
-                if (req.old_ptr != nullptr) {
-                    ++m_counts.frees;
-                    m_counts.live_bytes -= req.old_size;
-                }
+                count_free(req.old_ptr, req.old_size);
                 return;
             case alloc_mode::free_all:
                 m_counts.live_bytes = 0;
                 return;
             case alloc_mode::resize:
             case alloc_mode::resize_in_place:
-            {
-                const usize old_size = req.old_ptr != nullptr ? req.old_size : 0;
-                if (old_size == 0 && req.size == 0) {
-                    return;
-                }
-                ++m_counts.resizes;
-                if (req.size >= old_size) {
-                    add(req.size - old_size);
+                if (req.old_ptr == nullptr) {
+                    count_alloc(req.size);
+                } else if (req.size == 0) {
+                    count_free(req.old_ptr, req.old_size);
                 } else {
-                    m_counts.live_bytes -= old_size - req.size;
+                    count_resize(req.old_size, req.size);
                 }
                 return;
-            }
             case alloc_mode::query_features:
                 return;
         }
-        TSTL_UNREACHABLE();
+    }
+
+    void count_alloc(usize size) noexcept {
+        if (size != 0) {
+            ++m_counts.allocs;
+            add(size);
+        }
+    }
+
+    void count_free(const void *ptr, usize size) noexcept {
+        if (ptr != nullptr) {
+            ++m_counts.frees;
+            m_counts.live_bytes -= size;
+        }
+    }
+
+    void count_resize(usize old_size, usize new_size) noexcept {
+        ++m_counts.resizes;
+        if (new_size >= old_size) {
+            add(new_size - old_size);
+        } else {
+            m_counts.live_bytes -= old_size - new_size;
+        }
     }
 
     void add(usize bytes) noexcept {

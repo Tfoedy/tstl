@@ -1,7 +1,7 @@
 #include <tstl/allocator.hpp>
 #include <tstl/fixed_buffer.hpp>
 #include <tstl/mem.hpp>
-#include <tstl/panic.hpp>
+#include <tstl/panic_on_failure.hpp>
 
 #include "crash.hpp"
 #include "doctest.h"
@@ -84,7 +84,7 @@ TEST_CASE("a failed request panics with the error and the caller's line") {
         (void)try_alloc_bytes(1024, 1, t.a);
     });
     CHECK(out.find("allocation failed: out_of_memory") != std::string::npos);
-    CHECK(out.find("panic.cpp:" + std::to_string(line)) != std::string::npos);
+    CHECK(out.find("panic_on_failure.cpp:" + std::to_string(line)) != std::string::npos);
 }
 
 TEST_CASE("every kind of failure panics outside resize_in_place's expected ones") {

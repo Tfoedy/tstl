@@ -59,26 +59,8 @@
 # error "[tstl] Only x64 and arm64 are supported."
 #endif
 
-#if TSTL_OS_MACOS && TSTL_ARCH_ARM64
-# define TSTL_CACHE_LINE 128
-#else
-# define TSTL_CACHE_LINE 64
-#endif
-
-#if !defined(TSTL_DEBUG)
-# if defined(NDEBUG)
-#  define TSTL_DEBUG 0
-# else
-#  define TSTL_DEBUG 1
-# endif
-#endif
-
-#if !defined(TSTL_ASSERTS)
-# define TSTL_ASSERTS TSTL_DEBUG
-#endif
-
-#if !defined(TSTL_MEMORY_DEBUG)
-# define TSTL_MEMORY_DEBUG TSTL_DEBUG
+#if !defined(TSTL_DEBUG) || !defined(TSTL_ASSERTS) || !defined(TSTL_MEMORY_DEBUG)
+# error "[tstl] TSTL_DEBUG, TSTL_ASSERTS and TSTL_MEMORY_DEBUG must come from the build (link tstl::tstl)."
 #endif
 
 #if defined(__SANITIZE_ADDRESS__)
@@ -103,10 +85,8 @@ extern "C" void __asan_unpoison_memory_region(void const volatile *addr, decltyp
 #endif
 
 #if TSTL_COMPILER_MSVC
-# define TSTL_FORCE_INLINE __forceinline
 # define TSTL_NO_INLINE __declspec(noinline)
 #else
-# define TSTL_FORCE_INLINE inline __attribute__((always_inline))
 # define TSTL_NO_INLINE __attribute__((noinline))
 #endif
 
@@ -115,23 +95,6 @@ extern "C" void __asan_unpoison_memory_region(void const volatile *addr, decltyp
 #else
 # define TSTL_NO_UNIQUE_ADDRESS [[no_unique_address]]
 #endif
-
-#if TSTL_COMPILER_MSVC
-# define TSTL_TRAP() __fastfail(7)
-# define TSTL_DEBUG_BREAK() __debugbreak()
-#elif TSTL_COMPILER_CLANG
-# define TSTL_TRAP() __builtin_trap()
-# define TSTL_DEBUG_BREAK() __builtin_debugtrap()
-#elif TSTL_ARCH_X64
-# define TSTL_TRAP() __builtin_trap()
-# define TSTL_DEBUG_BREAK() __asm__ volatile("int3")
-#else
-# define TSTL_TRAP() __builtin_trap()
-# define TSTL_DEBUG_BREAK() __asm__ volatile("brk #0xf000")
-#endif
-
-#define TSTL_STRINGIFY_IMPL(x) #x
-#define TSTL_STRINGIFY(x) TSTL_STRINGIFY_IMPL(x)
 
 #define TSTL_CONCAT_IMPL(a, b) a##b
 #define TSTL_CONCAT(a, b) TSTL_CONCAT_IMPL(a, b)

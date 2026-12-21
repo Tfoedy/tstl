@@ -118,25 +118,25 @@ constexpr bool has_feature(alloc_features features, alloc_mode mode) noexcept {
 }
 
 struct alloc_request {
-    alloc_mode mode;
-    alloc_flags flags;
-    usize size;
-    usize alignment;
-    void *old_ptr;
-    usize old_size;
+    alloc_mode mode = alloc_mode::alloc;
+    alloc_flags flags = alloc_flags::none;
+    usize size = 0;
+    usize alignment = 0;
+    void *old_ptr = nullptr;
+    usize old_size = 0;
     std::source_location loc;
 };
 
 struct [[nodiscard]] alloc_result {
-    void *ptr;
-    alloc_error err;
+    void *ptr = nullptr;
+    alloc_error err = alloc_error::none;
 };
 
 using alloc_procedure = alloc_result (*)(void *data, const alloc_request &req) noexcept;
 
 struct allocator {
-    alloc_procedure procedure;
-    void *data;
+    alloc_procedure procedure = nullptr;
+    void *data = nullptr;
 
     friend bool operator==(const allocator &, const allocator &) = default;
 };
@@ -165,7 +165,7 @@ namespace detail {
         case alloc_error::none:
             break;
     }
-    TSTL_UNREACHABLE();
+    panic("allocation failed: unknown error", loc);
 }
 
 inline alloc_result call(allocator a, const alloc_request &req) noexcept {
@@ -273,17 +273,21 @@ inline alloc_result try_resize_bytes(
     return err == alloc_error::none;
 }
 
-inline alloc_features query_features(allocator a) noexcept {
+inline alloc_features query_features(
+    allocator a,
+    std::source_location loc = std::source_location::current()) noexcept {
     alloc_features features = 0;
-    const alloc_request
-        req{alloc_mode::query_features, alloc_flags::none, 0, 1, &features, 0, std::source_location::current()};
+    const alloc_request req{alloc_mode::query_features, alloc_flags::none, 0, 1, &features, 0, loc};
     const alloc_error err = detail::call(a, req).err;
     TSTL_ASSERT(err == alloc_error::none, "every allocator must support query_features");
     return features;
 }
 
-inline bool supports(allocator a, alloc_mode mode) noexcept {
-    return has_feature(query_features(a), mode);
+inline bool supports(
+    allocator a,
+    alloc_mode mode,
+    std::source_location loc = std::source_location::current()) noexcept {
+    return has_feature(query_features(a, loc), mode);
 }
 
 // TYPES HELPERS

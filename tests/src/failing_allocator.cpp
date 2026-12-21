@@ -1,6 +1,6 @@
 #include <tstl/allocator.hpp>
-#include <tstl/counting.hpp>
-#include <tstl/failing.hpp>
+#include <tstl/counting_allocator.hpp>
+#include <tstl/failing_allocator.hpp>
 #include <tstl/fixed_buffer.hpp>
 #include <tstl/mem.hpp>
 

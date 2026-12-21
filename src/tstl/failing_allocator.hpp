@@ -1,5 +1,5 @@
 /**
- * @file failing.hpp
+ * @file failing_allocator.hpp
  * @brief Wrapper that passes requests to a parent allocator until a set number, then fails them with out_of_memory.
  */
 
@@ -59,7 +59,7 @@ private:
             case alloc_mode::query_features:
                 return false;
         }
-        TSTL_UNREACHABLE();
+        return false;
     }
 };
 

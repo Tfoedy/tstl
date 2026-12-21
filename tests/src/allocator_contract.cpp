@@ -1,7 +1,7 @@
 #include <tstl/allocator.hpp>
 #include <tstl/bit.hpp>
-#include <tstl/counting.hpp>
-#include <tstl/failing.hpp>
+#include <tstl/counting_allocator.hpp>
+#include <tstl/failing_allocator.hpp>
 #include <tstl/fixed_buffer.hpp>
 #include <tstl/mem.hpp>
 
@@ -25,13 +25,16 @@ bool ok_null(alloc_result r) {
     return r.err == ok && r.ptr == nullptr;
 }
 
+byte *dirtied(byte *p, usize n) {
+    set_bytes(p, dirty, n);
+    return p;
+}
+
 struct fixed_buffer_fixture {
     alignas(64) byte storage[16384];
-    fixed_buffer buffer{storage + 1, sizeof storage - 1};
+    fixed_buffer buffer{dirtied(storage, sizeof storage) + 1, sizeof storage - 1};
 
     static constexpr usize too_big = sizeof storage;
-
-    fixed_buffer_fixture() { set_bytes(storage, dirty, sizeof storage); }
 
     allocator get() noexcept { return buffer.to_allocator(); }
 };

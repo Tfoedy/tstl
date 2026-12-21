@@ -5,6 +5,7 @@
 
 #include "tstl/assert.hpp"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 
@@ -35,23 +36,23 @@ void default_panic_handler(const char *message, std::source_location location) {
 #endif
 }
 
-panic_procedure g_panic_handler = default_panic_handler;
+std::atomic<panic_procedure> g_panic_handler{default_panic_handler};
 
 } // namespace
 
 void set_panic_handler(panic_procedure handler) noexcept {
-    g_panic_handler = handler ? handler : default_panic_handler;
+    g_panic_handler.store(handler ? handler : default_panic_handler, std::memory_order_release);
 }
 
 panic_procedure panic_handler() noexcept {
-    return g_panic_handler;
+    return g_panic_handler.load(std::memory_order_acquire);
 }
 
 [[noreturn]] void panic(const char *message, std::source_location location) noexcept {
     thread_local bool panicking = false;
     if (!panicking) {
         panicking = true;
-        g_panic_handler(message, location);
+        panic_handler()(message, location);
     }
     std::abort();
 }

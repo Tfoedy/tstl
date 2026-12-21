@@ -11,11 +11,14 @@ constexpr byte dirty{0xCD};
 constexpr auto ok = alloc_error::none;
 constexpr auto oom = alloc_error::out_of_memory;
 
+byte *dirtied(byte *p, usize n) {
+    set_bytes(p, dirty, n);
+    return p;
+}
+
 struct fb_test {
     alignas(64) byte buf[256];
-    fixed_buffer fb{buf, sizeof buf};
-
-    fb_test() { set_bytes(buf, dirty, sizeof buf); }
+    fixed_buffer fb{dirtied(buf, sizeof buf), sizeof buf};
 
     TSTL_NO_INLINE alloc_result
     request(alloc_mode mode, usize size, usize align, void *old, usize old_size, alloc_flags flags) {

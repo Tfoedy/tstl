@@ -22,12 +22,15 @@ TSTL_NO_INLINE allocator opaque(allocator a) {
     return a;
 }
 
+byte *dirtied(byte *p, usize n) {
+    set_bytes(p, dirty, n);
+    return p;
+}
+
 struct helper_test {
     alignas(64) byte buf[256];
-    fixed_buffer fb{buf, sizeof buf};
+    fixed_buffer fb{dirtied(buf, sizeof buf), sizeof buf};
     allocator a = opaque(fb.to_allocator());
-
-    helper_test() { set_bytes(buf, dirty, sizeof buf); }
 };
 
 bool filled(const void *p, usize n, byte value) {

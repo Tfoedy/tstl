@@ -1,5 +1,5 @@
 /**
- * @file panic.hpp
+ * @file panic_on_failure.hpp
  * @brief Wrapper that passes every request to a parent allocator and panics when one fails.
  */
 

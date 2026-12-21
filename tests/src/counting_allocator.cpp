@@ -1,5 +1,5 @@
 #include <tstl/allocator.hpp>
-#include <tstl/counting.hpp>
+#include <tstl/counting_allocator.hpp>
 #include <tstl/fixed_buffer.hpp>
 
 #include "doctest.h"
@@ -118,16 +118,16 @@ TEST_CASE("a resize that moves the block counts as one resize") {
     CHECK(t.counts().live_bytes == 80);
 }
 
-TEST_CASE("resize of null adds the new size and resize to zero takes off the old size") {
+TEST_CASE("resize of null counts as an alloc and resize to zero counts as a free") {
     ct_test t;
     void *p = t.resize(nullptr, 0, 40);
-    CHECK(t.counts().allocs == 0);
-    CHECK(t.counts().resizes == 1);
+    CHECK(t.counts().allocs == 1);
+    CHECK(t.counts().resizes == 0);
     CHECK(t.counts().live_bytes == 40);
 
     CHECK(t.resize(p, 40, 0) == nullptr);
-    CHECK(t.counts().frees == 0);
-    CHECK(t.counts().resizes == 2);
+    CHECK(t.counts().frees == 1);
+    CHECK(t.counts().resizes == 0);
     CHECK(t.counts().live_bytes == 0);
 }
 

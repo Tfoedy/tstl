@@ -5,9 +5,9 @@ add_executable(tstl_tests
     src/utility.cpp
     src/allocator.cpp
     src/allocator_contract.cpp
-    src/counting.cpp
-    src/failing.cpp
-    src/panic.cpp
+    src/counting_allocator.cpp
+    src/failing_allocator.cpp
+    src/panic_on_failure.cpp
     src/fixed_buffer.cpp
     src/view.cpp
 )
