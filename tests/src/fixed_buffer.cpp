@@ -1,4 +1,3 @@
-#include <tstl/bit.hpp>
 #include <tstl/fixed_buffer.hpp>
 #include <tstl/mem.hpp>
 
@@ -63,13 +62,6 @@ TEST_CASE("alloc bumps through the buffer until it is full") {
     CHECK(t.alloc(1).err == oom);
 }
 
-TEST_CASE("alloc of size zero is null without error") {
-    fb_test t;
-    const alloc_result r = t.alloc(0);
-    CHECK(r.err == ok);
-    CHECK(r.ptr == nullptr);
-}
-
 TEST_CASE("new memory is zeroed unless non_zeroed is passed") {
     fb_test t;
     CHECK(filled(t.alloc(32).ptr, 32, byte{0}));
@@ -87,18 +79,6 @@ TEST_CASE("alignment pads the cursor and the padding counts against capacity") {
     REQUIRE(t.alloc(1).ptr == t.buf);
     CHECK(t.alloc(241, 16).err == oom);
     CHECK(t.alloc(240, 16).ptr == t.buf + 16);
-}
-
-TEST_CASE("every power-of-two alignment is honoured, even from an unaligned buffer") {
-    alignas(128) byte buf[1024];
-    fixed_buffer fb(buf + 1, sizeof buf - 1);
-    const allocator a = fb.to_allocator();
-
-    for (usize align = 1; align <= 128; align *= 2) {
-        const alloc_result r = a.procedure(a.data, {alloc_mode::alloc, alloc_flags::none, 1, align, nullptr, 0, {}});
-        REQUIRE(r.err == ok);
-        CHECK(is_aligned(r.ptr, align));
-    }
 }
 
 TEST_CASE("free gives back only the most recent block") {
@@ -129,13 +109,6 @@ TEST_CASE("misuse is reported, not acted on") {
     fb_test t;
     byte other[16];
     REQUIRE(t.alloc(64).err == ok);
-
-    for (usize align : {usize{0}, usize{3}, usize{12}}) {
-        const alloc_result r = t.alloc(8, align);
-        CHECK(r.err == alloc_error::invalid_argument);
-        CHECK(r.ptr == nullptr);
-    }
-    CHECK(t.free(t.buf, 8, 3).err == alloc_error::invalid_argument);
 
     CHECK(t.free(other, 16).err == alloc_error::invalid_pointer);
     CHECK(t.free(t.buf + 64, 16).err == alloc_error::invalid_pointer);
@@ -216,9 +189,6 @@ TEST_CASE("resize_in_place never moves") {
     CHECK(r.err == oom);
     CHECK(r.ptr == nullptr);
     CHECK(filled(a, 8, byte{0xAA}));
-
-    CHECK(t.resize_in_place(nullptr, 0, 16).err == alloc_error::invalid_argument);
-    CHECK(t.resize_in_place(b, 8, 0).err == alloc_error::invalid_argument);
 }
 
 TEST_CASE("query_features reports every mode") {
@@ -228,9 +198,6 @@ TEST_CASE("query_features reports every mode") {
     for (u32 mode = 0; mode <= static_cast<u32>(alloc_mode::query_features); ++mode) {
         CHECK(has_feature(features, static_cast<alloc_mode>(mode)));
     }
-    CHECK(
-        t.request(alloc_mode::query_features, 0, 1, nullptr, 0, alloc_flags::none).err
-        == alloc_error::invalid_argument);
 }
 
 TEST_CASE("allocators compare equal only for the same buffer") {

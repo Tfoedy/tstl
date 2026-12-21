@@ -4,6 +4,10 @@ add_executable(tstl_tests
     src/mem.cpp
     src/utility.cpp
     src/allocator.cpp
+    src/allocator_contract.cpp
+    src/counting.cpp
+    src/failing.cpp
+    src/panic.cpp
     src/fixed_buffer.cpp
     src/view.cpp
 )

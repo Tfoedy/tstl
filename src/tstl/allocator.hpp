@@ -14,12 +14,18 @@
  * -------
  * - A procedure never panics, asserts or throws. Every outcome is an alloc_result.
  *   Success is always err == none.
+ * - ptr is nullptr unless the mode returns a block (alloc, resize, resize_in_place
+ *   on success). Every failure returns {nullptr, err}.
  * - A failed request changes nothing. The allocator's state and every live block
  *   stay as they were.
  * - Fields a mode does not list below are ignored and may hold anything.
  * - alignment must be a power of two (>= 1), or the result is invalid_argument.
  *   A block is freed and resized with the same alignment it was allocated with.
  * - old_size is the block's size from its latest alloc or resize.
+ * - old_ptr, old_size and alignment must describe a live block from this allocator.
+ *   Anything else is a caller bug. An allocator may detect it and return
+ *   invalid_pointer (changing nothing), but is not required to; undetected misuse
+ *   is undefined behaviour.
  * - An allocator is used from one thread at a time.
  *
  * Zeroing
