@@ -3,6 +3,7 @@ add_executable(tstl_tests
     src/bit.cpp
     src/mem.cpp
     src/utility.cpp
+    src/allocator.cpp
     src/fixed_buffer.cpp
     src/view.cpp
 )

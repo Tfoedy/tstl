@@ -23,6 +23,7 @@ set(tstl_headers
     "src/tstl/utility.hpp"
     "src/tstl/allocator.hpp"
     "src/tstl/fixed_buffer.hpp"
+    "src/tstl/view.hpp"
 )
 set(tstl_sources
     "src/tstl/assert.cpp"

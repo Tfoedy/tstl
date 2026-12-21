@@ -1,6 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <tstl/assert.hpp>
 
+#include "crash.hpp"
 #include "doctest.h"
 
 #include <string>
@@ -39,33 +40,7 @@ TEST_CASE("ASan poisoning") {
 #endif
 
 #if TSTL_OS_POSIX
-# include <csignal>
 # include <cstdio>
-
-# include <sys/wait.h>
-# include <unistd.h>
-
-template <class F>
-std::string stderr_of_abort(F fn) {
-    int fds[2];
-    REQUIRE(pipe(fds) == 0);
-    if (fork() == 0) {
-        std::signal(SIGABRT, SIG_DFL);
-        dup2(fds[1], STDERR_FILENO);
-        fn();
-        _exit(0);
-    }
-    close(fds[1]);
-    std::string out;
-    char buf[256];
-    for (ssize_t n; (n = read(fds[0], buf, sizeof buf)) > 0;) {
-        out.append(buf, static_cast<std::size_t>(n));
-    }
-    close(fds[0]);
-    int status = 0;
-    wait(&status);
-    return WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT ? out : "";
-}
 
 TEST_CASE("failed checks report the expression, message and caller's line") {
     const int line = __LINE__ + 1;
