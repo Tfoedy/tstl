@@ -1,7 +1,7 @@
 #pragma once
 #include <tstl/platform.hpp>
 
-#if TSTL_OS_POSIX
+#if !TSTL_OS_WINDOWS
 # include "doctest.h"
 
 # include <csignal>

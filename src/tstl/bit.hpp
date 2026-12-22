@@ -1,62 +1,39 @@
 /**
  * @file bit.hpp
- * @brief Power or two and alignment operations on uint and pointers.
+ * @brief Power of two and alignment operations on sizes and pointers.
  */
 
 #pragma once
 #include "tstl/assert.hpp"
 #include "tstl/types.hpp"
 
-#include <concepts>
 #include <limits>
 
 namespace tstl {
 
-template <std::unsigned_integral T>
-constexpr bool is_pow2(T x) noexcept {
+constexpr bool is_pow2(usize x) noexcept {
     return x != 0 && (x & (x - 1)) == 0;
 }
 
-template <std::unsigned_integral T>
-constexpr T align_down(T x, T align) noexcept {
+constexpr usize align_down(usize x, usize align) noexcept {
     TSTL_ASSERT(is_pow2(align));
-    return static_cast<T>(x & ~(align - 1));
+    return x & ~(align - 1);
 }
 
-template <std::unsigned_integral T>
-constexpr T align_up(T x, T align) noexcept {
-    TSTL_ASSERT(is_pow2(align));
-    TSTL_ASSERT(x <= std::numeric_limits<T>::max() - (align - 1), "align_up overflows");
-    return static_cast<T>((x + (align - 1)) & ~(align - 1));
+constexpr usize align_up(usize x, usize align) noexcept {
+    TSTL_ASSERT(x <= std::numeric_limits<usize>::max() - (align - 1), "align_up overflows");
+    return align_down(x + (align - 1), align);
 }
 
-template <std::unsigned_integral T>
-constexpr bool is_aligned(T x, T align) noexcept {
-    TSTL_ASSERT(is_pow2(align));
-    return (x & (align - 1)) == 0;
+inline bool is_aligned(const void *ptr, usize align) noexcept {
+    const uptr address = reinterpret_cast<uptr>(ptr);
+    return align_down(address, align) == address;
 }
 
-template <std::unsigned_integral T>
-constexpr T align_padding(T x, T align) noexcept {
-    return static_cast<T>(align_up(x, align) - x);
-}
-
-template <class T>
-T *align_down(T *ptr, uptr align) noexcept {
-    return reinterpret_cast<T *>(align_down(reinterpret_cast<uptr>(ptr), align));
-}
-
-template <class T>
-T *align_up(T *ptr, uptr align) noexcept {
-    return reinterpret_cast<T *>(align_up(reinterpret_cast<uptr>(ptr), align));
-}
-
-inline bool is_aligned(const void *ptr, uptr align) noexcept {
-    return is_aligned(reinterpret_cast<uptr>(ptr), align);
-}
-
-inline uptr align_padding(const void *ptr, uptr align) noexcept {
-    return align_padding(reinterpret_cast<uptr>(ptr), align);
+// How many bytes past ptr the next aligned address is.
+inline usize align_padding(const void *ptr, usize align) noexcept {
+    const uptr address = reinterpret_cast<uptr>(ptr);
+    return align_up(address, align) - address;
 }
 
 } // namespace tstl

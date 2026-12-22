@@ -1,36 +1,24 @@
-#include <tstl/allocator.hpp>
+#include <tstl/alloc.hpp>
 #include <tstl/counting_allocator.hpp>
 #include <tstl/failing_allocator.hpp>
 #include <tstl/fixed_buffer.hpp>
 #include <tstl/mem.hpp>
 
 #include "doctest.h"
+#include "support.hpp"
 
 using namespace tstl;
 
 namespace {
 
-constexpr byte kept{0xAA};
-constexpr auto ok = alloc_error::none;
-constexpr auto oom = alloc_error::out_of_memory;
-
 struct fl_test {
     alignas(64) byte buf[256];
-    fixed_buffer fb{buf, sizeof buf};
+    fixed_buffer fb{buf};
     failing_allocator failing;
     allocator a = failing.to_allocator();
 
     explicit fl_test(usize fail_after = failing_allocator::never) : failing(fb.to_allocator(), fail_after) {}
 };
-
-bool filled(const void *p, usize n, byte value) {
-    for (usize i = 0; i < n; ++i) {
-        if (static_cast<const byte *>(p)[i] != value) {
-            return false;
-        }
-    }
-    return true;
-}
 
 bool build(allocator a) {
     const alloc_result first = try_alloc_bytes(16, 1, a);
@@ -109,34 +97,22 @@ TEST_CASE("an injected failure does not reach the parent") {
     CHECK(try_alloc_bytes(16, 1, direct.to_allocator()).ptr == t.buf + 16);
 }
 
-TEST_CASE("free, free_all and query_features always pass through") {
+TEST_CASE("free, free_all and root always pass through") {
     fl_test t{1};
     void *p = try_alloc_bytes(16, 1, t.a).ptr;
     REQUIRE(p != nullptr);
     CHECK(try_alloc_bytes(16, 1, t.a).err == oom);
 
-    CHECK(try_free_bytes(p, 16, 1, t.a) == ok);
-    CHECK(try_free_all(t.a) == ok);
-    CHECK(query_features(t.a) == query_features(t.fb.to_allocator()));
+    free_bytes(p, 16, 1, t.a);
+    free_all(t.a);
+    CHECK(root(t.a) == &t.fb);
     CHECK(t.failing.requests() == 2);
-}
-
-TEST_CASE("requests of size zero are not fallible") {
-    fl_test t{0};
-    void *p = try_alloc_bytes(16, 1, t.fb.to_allocator()).ptr;
-    REQUIRE(p != nullptr);
-
-    CHECK(try_alloc_bytes(0, 1, t.a).err == ok);
-    CHECK(try_resize_bytes(p, 16, 0, 1, t.a).err == ok);
-    CHECK(t.failing.requests() == 0);
-    CHECK(t.failing.injected() == 0);
 }
 
 TEST_CASE("a parent's own failure is passed on and not counted as injected") {
     fl_test t;
     CHECK(try_alloc_bytes(1024, 1, t.a).err == oom);
-    CHECK(try_alloc_bytes(8, 3, t.a).err == alloc_error::invalid_argument);
-    CHECK(t.failing.requests() == 2);
+    CHECK(t.failing.requests() == 1);
     CHECK(t.failing.injected() == 0);
 }
 

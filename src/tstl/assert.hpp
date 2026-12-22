@@ -1,46 +1,29 @@
 /**
  * @file assert.hpp
- * @brief Panics and assertions.
- * //to do: do it without it sucking
+ * @brief panic() and TSTL_ASSERT.
  */
 
 #pragma once
 #include "tstl/platform.hpp"
 
 #include <source_location>
-#include <utility>
 
 namespace tstl {
-using panic_procedure = void (*)(const char *message, std::source_location loc);
 
-void set_panic_handler(panic_procedure handler) noexcept;
-panic_procedure panic_handler() noexcept;
+using source_loc = std::source_location;
 
-[[noreturn]] void panic(const char *msg, std::source_location loc = std::source_location::current()) noexcept;
-
-namespace detail {
-[[noreturn]] TSTL_NO_INLINE void assert_failed(const char *expr, const char *msg, std::source_location loc) noexcept;
-} // namespace detail
+// Prints the message and the caller's location to stderr and then aborts.
+[[noreturn]] void panic(const char *message, source_loc loc = source_loc::current()) noexcept;
 
 } // namespace tstl
 
-#define TSTL_CHECK_IMPL(cond, ...)                                                                 \
-    do {                                                                                           \
-        if (!(cond)) [[unlikely]]                                                                  \
-            ::tstl::detail::assert_failed(#cond, "" __VA_ARGS__, std::source_location::current()); \
-    } while (0)
-
-#define TSTL_VERIFY(cond, ...) TSTL_CHECK_IMPL(cond, __VA_ARGS__)
-
-#if TSTL_ASSERTS
-# define TSTL_ASSERT(cond, ...) TSTL_CHECK_IMPL(cond, __VA_ARGS__)
+// TSTL_ASSERT(cond) or TSTL_ASSERT(cond, "string literal")
+// TSTL_ASSERT_AT(loc, cond, ...) reports loc instead
+#if TSTL_DEBUG
+# define TSTL_ASSERT(cond, ...) ((cond) ? (void)0 : ::tstl::panic("assertion failed: (" #cond ") " __VA_ARGS__))
+# define TSTL_ASSERT_AT(loc, cond, ...)                                                    \
+     ((cond) ? (void)0 : ::tstl::panic("assertion failed: (" #cond ") " __VA_ARGS__, loc))
 #else
 # define TSTL_ASSERT(cond, ...) ((void)sizeof(!(cond)))
-#endif
-
-#if TSTL_ASSERTS
-# define TSTL_UNREACHABLE(...)                                                                     \
-     ::tstl::detail::assert_failed("unreachable", "" __VA_ARGS__, std::source_location::current())
-#else
-# define TSTL_UNREACHABLE(...) ::std::unreachable()
+# define TSTL_ASSERT_AT(loc, cond, ...) ((void)sizeof(!(cond)))
 #endif

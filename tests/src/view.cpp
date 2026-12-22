@@ -1,6 +1,9 @@
 #include <tstl/view.hpp>
 
+#include "crash.hpp"
 #include "doctest.h"
+
+#include <string>
 
 using namespace tstl;
 
@@ -51,6 +54,7 @@ constexpr int sum(view<const int> v) {
 
 constexpr int numbers[] = {1, 2, 3, 4};
 static_assert(sum(numbers) == 10);
+static_assert(sum(slice(view{numbers}, 1, 2)) == 5 && sum(slice(view{numbers}, 2)) == 7);
 
 } // namespace
 
@@ -113,3 +117,30 @@ TEST_CASE("class template argument deduction") {
     static_assert(std::is_same_v<decltype(d), view<const int>>);
     CHECK(b.ptr == c.items);
 }
+
+TEST_CASE("slice takes a part of a view") {
+    int arr[4] = {1, 2, 3, 4};
+    const view<int> v = arr;
+
+    const view<int> middle = slice(v, 1, 2);
+    CHECK(middle.ptr == arr + 1);
+    CHECK(middle.len == 2);
+
+    CHECK(slice(v, 0, 4).len == 4);
+    CHECK(slice(v, 3).ptr == arr + 3);
+    CHECK(slice(v, 3).len == 1);
+    CHECK(slice(v, 4).len == 0);
+    CHECK(slice(v, 4, 0).len == 0);
+    CHECK(slice(view<int>{}, 0).len == 0);
+}
+
+#if !TSTL_OS_WINDOWS && TSTL_DEBUG
+TEST_CASE("a slice out of range asserts") {
+    constexpr usize huge = static_cast<usize>(-1);
+    static int arr[4] = {};
+    CHECK(stderr_of_abort([] { (void)slice(view{arr}, 5); }).find("slice out of range") != std::string::npos);
+    CHECK(stderr_of_abort([] { (void)slice(view{arr}, 5, 0); }).find("slice out of range") != std::string::npos);
+    CHECK(stderr_of_abort([] { (void)slice(view{arr}, 2, 3); }).find("slice out of range") != std::string::npos);
+    CHECK(stderr_of_abort([] { (void)slice(view{arr}, 1, huge); }).find("slice out of range") != std::string::npos);
+}
+#endif

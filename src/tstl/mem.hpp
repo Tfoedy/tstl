@@ -1,7 +1,7 @@
 /**
  * @file mem.hpp
- * @brief Raw byte operations helper functions: copy_bytes, move_bytes, set_bytes and zero_bytes.
- */
+ * @brief Raw byte operations helper functions
+ **/
 
 #pragma once
 #include "tstl/assert.hpp"

@@ -1,7 +1,6 @@
 /**
  * @file utility.hpp
  * @brief min, max, clamp and TSTL_DEFER.
- * to-do: rewrite defer
  */
 
 #pragma once
@@ -31,26 +30,19 @@ constexpr T clamp(T x, T lo, T hi) noexcept {
 namespace detail {
 
 template <class F>
-class defer {
-public:
-    explicit defer(F fn) noexcept : m_fn(std::move(fn)) {}
-    ~defer() noexcept { m_fn(); }
+struct defer {
+    F fn;
+
+    defer(F f) noexcept : fn(std::move(f)) {}
+    ~defer() noexcept { fn(); }
 
     defer(const defer &) = delete;
     defer &operator=(const defer &) = delete;
-
-private:
-    F m_fn;
 };
-
-struct defer_tag {};
-
-template <class F>
-defer<F> operator+(defer_tag, F fn) noexcept {
-    return defer<F>(std::move(fn));
-}
 
 } // namespace detail
 } // namespace tstl
 
-#define TSTL_DEFER auto TSTL_UNIQUE_NAME(tstl_defer_) = ::tstl::detail::defer_tag{} + [&]() noexcept
+#define TSTL_CONCAT_IMPL(a, b) a##b
+#define TSTL_CONCAT(a, b) TSTL_CONCAT_IMPL(a, b)
+#define TSTL_DEFER const ::tstl::detail::defer TSTL_CONCAT(tstl_defer_, __LINE__) = [&]() noexcept

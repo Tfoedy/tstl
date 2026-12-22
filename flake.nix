@@ -20,11 +20,6 @@
                     stdenv = pkgs.gcc16Stdenv;
                     gcc = stdenv.cc;
                     llvm = pkgs.llvmPackages_23;
-                    clang-only = pkgs.runCommand "clang-only-${llvm.clang.version}" { } ''
-                        mkdir -p $out/bin
-                        ln -s ${llvm.clang}/bin/clang $out/bin/clang
-                        ln -s ${llvm.clang}/bin/clang++ $out/bin/clang++
-                    '';
                 in
                 {
                     default = pkgs.mkShell.override { inherit stdenv; } {
@@ -34,7 +29,6 @@
                             pkgs.ninja
                             pkgs.ccache
                             pkgs.mold # opt-in per project: -DCMAKE_LINKER_TYPE=MOLD
-                            clang-only
 
                             llvm.clang-tools
                             pkgs.include-what-you-use

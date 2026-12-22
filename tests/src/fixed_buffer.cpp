@@ -1,53 +1,33 @@
+#include <tstl/alloc.hpp>
 #include <tstl/fixed_buffer.hpp>
 #include <tstl/mem.hpp>
 
+#include "crash.hpp"
 #include "doctest.h"
+#include "support.hpp"
+
+#include <string>
 
 using namespace tstl;
 
 namespace {
 
-constexpr byte dirty{0xCD};
-constexpr auto ok = alloc_error::none;
-constexpr auto oom = alloc_error::out_of_memory;
-
-byte *dirtied(byte *p, usize n) {
-    set_bytes(p, dirty, n);
-    return p;
-}
-
 struct fb_test {
     alignas(64) byte buf[256];
-    fixed_buffer fb{dirtied(buf, sizeof buf), sizeof buf};
+    fixed_buffer fb{view{dirtied(buf, sizeof buf), sizeof buf}};
+    allocator a = fb.to_allocator();
 
-    TSTL_NO_INLINE alloc_result
-    request(alloc_mode mode, usize size, usize align, void *old, usize old_size, alloc_flags flags) {
-        const allocator a = fb.to_allocator();
-        return a.procedure(a.data, {mode, flags, size, align, old, old_size, std::source_location::current()});
+    alloc_result alloc(usize size, usize align = 1, alloc_init init = alloc_init::zeroed) {
+        return try_alloc_bytes(size, align, a, init);
     }
-    alloc_result alloc(usize size, usize align = 1, alloc_flags flags = alloc_flags::none) {
-        return request(alloc_mode::alloc, size, align, nullptr, 0, flags);
+    void free(void *p, usize size, usize align = 1) { free_bytes(p, size, align, a); }
+    alloc_result resize(void *p, usize old_size, usize size, usize align = 1, alloc_init init = alloc_init::zeroed) {
+        return try_resize_bytes(p, old_size, size, align, a, init);
     }
-    alloc_result free(void *p, usize size, usize align = 1) {
-        return request(alloc_mode::free, 0, align, p, size, alloc_flags::none);
-    }
-    alloc_result free_all() { return request(alloc_mode::free_all, 0, 1, nullptr, 0, alloc_flags::none); }
-    alloc_result resize(void *p, usize old_size, usize size, usize align = 1, alloc_flags flags = alloc_flags::none) {
-        return request(alloc_mode::resize, size, align, p, old_size, flags);
-    }
-    alloc_result resize_in_place(void *p, usize old_size, usize size) {
-        return request(alloc_mode::resize_in_place, size, 1, p, old_size, alloc_flags::none);
+    bool resize_in_place(void *p, usize old_size, usize size) {
+        return try_resize_bytes_in_place(p, old_size, size, 1, a);
     }
 };
-
-bool filled(const void *p, usize n, byte value) {
-    for (usize i = 0; i < n; ++i) {
-        if (static_cast<const byte *>(p)[i] != value) {
-            return false;
-        }
-    }
-    return true;
-}
 
 } // namespace
 
@@ -65,15 +45,15 @@ TEST_CASE("alloc bumps through the buffer until it is full") {
     CHECK(t.alloc(1).err == oom);
 }
 
-TEST_CASE("new memory is zeroed unless non_zeroed is passed") {
+TEST_CASE("new memory is zeroed unless uninitialized is passed") {
     fb_test t;
     CHECK(filled(t.alloc(32).ptr, 32, byte{0}));
-    CHECK(filled(t.alloc(32, 1, alloc_flags::non_zeroed).ptr, 32, dirty));
+    CHECK(filled(t.alloc(32, 1, alloc_init::uninitialized).ptr, 32, dirty));
 
-    REQUIRE(t.free_all().err == ok);
-    void *p = t.alloc(32, 1, alloc_flags::non_zeroed).ptr;
+    free_all(t.a);
+    void *p = t.alloc(32, 1, alloc_init::uninitialized).ptr;
     set_bytes(p, byte{0xAA}, 32);
-    REQUIRE(t.free(p, 32).err == ok);
+    t.free(p, 32);
     CHECK(filled(t.alloc(32).ptr, 32, byte{0}));
 }
 
@@ -89,49 +69,22 @@ TEST_CASE("free gives back only the most recent block") {
     void *a = t.alloc(16).ptr;
     void *b = t.alloc(16).ptr;
 
-    CHECK(t.free(a, 16).err == ok);
-    CHECK(t.free(b, 16).err == ok);
+    t.free(a, 16);
+    t.free(b, 16);
     CHECK(t.alloc(16).ptr == b);
-    CHECK(t.free(nullptr, 0).err == ok);
 
     for (int i = 0; i < 1000; ++i) {
         void *p = t.alloc(128, 16).ptr;
         REQUIRE(p != nullptr);
-        REQUIRE(t.free(p, 128, 16).err == ok);
+        t.free(p, 128, 16);
     }
 }
 
 TEST_CASE("free_all starts over") {
     fb_test t;
     REQUIRE(t.alloc(200).err == ok);
-    CHECK(t.free_all().err == ok);
+    free_all(t.a);
     CHECK(t.alloc(256).ptr == t.buf);
-}
-
-TEST_CASE("misuse is reported, not acted on") {
-    fb_test t;
-    byte other[16];
-    REQUIRE(t.alloc(64).err == ok);
-
-    CHECK(t.free(other, 16).err == alloc_error::invalid_pointer);
-    CHECK(t.free(t.buf + 64, 16).err == alloc_error::invalid_pointer);
-    CHECK(t.free(t.buf, 100).err == alloc_error::invalid_pointer);
-    CHECK(t.free(t.buf + 1, 8, 16).err == alloc_error::invalid_pointer);
-    CHECK(t.alloc(1).ptr == t.buf + 64);
-}
-
-TEST_CASE("resize follows the null table") {
-    fb_test t;
-    const alloc_result fresh = t.resize(nullptr, 0, 16);
-    CHECK(fresh.ptr == t.buf);
-    CHECK(filled(fresh.ptr, 16, byte{0}));
-
-    CHECK(t.resize(fresh.ptr, 16, 16).ptr == fresh.ptr);
-
-    const alloc_result gone = t.resize(fresh.ptr, 16, 0);
-    CHECK(gone.err == ok);
-    CHECK(gone.ptr == nullptr);
-    CHECK(t.alloc(1).ptr == t.buf);
 }
 
 TEST_CASE("resize grows and shrinks the most recent block in place") {
@@ -143,7 +96,7 @@ TEST_CASE("resize grows and shrinks the most recent block in place") {
     CHECK(filled(p, 16, byte{0xAA}));
     CHECK(filled(static_cast<byte *>(p) + 16, 32, byte{0}));
 
-    REQUIRE(t.resize(p, 48, 64, 1, alloc_flags::non_zeroed).ptr == p);
+    REQUIRE(t.resize(p, 48, 64, 1, alloc_init::uninitialized).ptr == p);
     CHECK(filled(static_cast<byte *>(p) + 48, 16, dirty));
 
     REQUIRE(t.resize(p, 64, 8).ptr == p);
@@ -156,6 +109,7 @@ TEST_CASE("resize of an older block shrinks in place and moves to grow") {
     set_bytes(p, byte{0xAA}, 32);
     REQUIRE(t.alloc(16).err == ok);
 
+    REQUIRE(t.resize(p, 32, 32).ptr == p);
     REQUIRE(t.resize(p, 32, 16).ptr == p);
     CHECK(t.alloc(1).ptr == t.buf + 48);
 
@@ -184,28 +138,86 @@ TEST_CASE("resize_in_place never moves") {
     set_bytes(a, byte{0xAA}, 16);
     void *b = t.alloc(16).ptr;
 
-    CHECK(t.resize_in_place(b, 16, 32).ptr == b);
-    CHECK(t.resize_in_place(b, 32, 8).ptr == b);
-    CHECK(t.resize_in_place(a, 16, 8).ptr == a);
+    CHECK(t.resize_in_place(b, 16, 32));
+    CHECK(t.resize_in_place(b, 32, 8));
+    CHECK(t.resize_in_place(a, 16, 8));
 
-    const alloc_result r = t.resize_in_place(a, 8, 32);
-    CHECK(r.err == oom);
-    CHECK(r.ptr == nullptr);
+    CHECK_FALSE(t.resize_in_place(a, 8, 32));
     CHECK(filled(a, 8, byte{0xAA}));
 }
 
-TEST_CASE("query_features reports every mode") {
-    fb_test t;
-    alloc_features features = 0;
-    REQUIRE(t.request(alloc_mode::query_features, 0, 1, &features, 0, alloc_flags::none).err == ok);
-    for (u32 mode = 0; mode <= static_cast<u32>(alloc_mode::query_features); ++mode) {
-        CHECK(has_feature(features, static_cast<alloc_mode>(mode)));
-    }
+TEST_CASE("an empty buffer has room only for empty blocks") {
+    fixed_buffer fb{view<byte>{}};
+    const allocator a = fb.to_allocator();
+    CHECK(fb.capacity() == 0);
+    CHECK(try_alloc_bytes(0, 1, a).err == ok);
+    CHECK(try_alloc_bytes(1, 1, a).err == oom);
+    free_all(a);
 }
 
-TEST_CASE("allocators compare equal only for the same buffer") {
-    fb_test t1;
-    fb_test t2;
-    CHECK(t1.fb.to_allocator() == t1.fb.to_allocator());
-    CHECK_FALSE(t1.fb.to_allocator() == t2.fb.to_allocator());
+TEST_CASE("capacity, used and remaining follow the cursor") {
+    fb_test t;
+    REQUIRE(t.alloc(1).err == ok);
+    REQUIRE(t.alloc(16, 16).err == ok);
+    CHECK(t.fb.capacity() == 256);
+    CHECK(t.fb.used() == 32);
+    CHECK(t.fb.remaining() == 224);
 }
+
+#if TSTL_DEBUG && !TSTL_ASAN
+TEST_CASE("bytes given up are filled with 0xDD") {
+    constexpr byte dead{0xDD};
+    fb_test t;
+    void *older = t.alloc(16).ptr;
+    void *newest = t.alloc(16).ptr;
+
+    t.free(older, 16);
+    CHECK(filled(t.buf, 16, dead));
+    REQUIRE(t.resize(newest, 16, 8).err == ok);
+    CHECK(filled(t.buf + 16, 8, byte{0}));
+    CHECK(filled(t.buf + 24, 8, dead));
+    free_all(t.a);
+    CHECK(filled(t.buf, 32, dead));
+}
+#endif
+
+#if TSTL_ASAN
+extern "C" int __asan_address_is_poisoned(void const volatile *addr);
+
+TEST_CASE("only live blocks are addressable, and the buffer is given back clean") {
+    alignas(64) byte buf[64];
+    {
+        fixed_buffer fb{buf};
+        const allocator a = fb.to_allocator();
+        CHECK(__asan_address_is_poisoned(buf));
+        void *p = alloc_bytes(16, 1, a);
+        CHECK_FALSE(__asan_address_is_poisoned(buf + 15));
+        CHECK(__asan_address_is_poisoned(buf + 16));
+        free_bytes(p, 16, 1, a);
+        CHECK(__asan_address_is_poisoned(buf));
+    }
+    CHECK_FALSE(__asan_address_is_poisoned(buf));
+    CHECK_FALSE(__asan_address_is_poisoned(buf + 63));
+}
+#endif
+
+#if !TSTL_OS_WINDOWS && TSTL_DEBUG
+TEST_CASE("freeing or resizing what is not a live block asserts at the caller's line") {
+    fb_test t;
+    byte other[16];
+    REQUIRE(t.alloc(64).err == ok);
+
+    const auto freeing = [&](void *p, usize size, usize align) {
+        return stderr_of_abort([&] { t.free(p, size, align); });
+    };
+    CHECK(freeing(other, 16, 1).find("not a live block") != std::string::npos);
+    CHECK(freeing(t.buf + 64, 16, 1).find("not a live block") != std::string::npos);
+    CHECK(freeing(t.buf, 100, 1).find("not a live block") != std::string::npos);
+    CHECK(freeing(t.buf + 1, 8, 16).find("not a live block") != std::string::npos);
+
+    const int line = __LINE__ + 1;
+    const std::string out = stderr_of_abort([&] { (void)try_resize_bytes(other, 16, 32, 1, t.a); });
+    CHECK(out.find("not a live block") != std::string::npos);
+    CHECK(out.find("fixed_buffer.cpp:" + std::to_string(line)) != std::string::npos);
+}
+#endif

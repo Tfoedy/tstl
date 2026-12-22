@@ -1,8 +1,8 @@
 /**
  * @file view.hpp
- * @brief Non-owning view over a contiguous slice or span or elements; a pointer and the length.
+ * @brief Non-owning view over a contiguous run of elements; a pointer and the length.
  *
- * Algorithms operating on data are free functions over views.
+ * Algorithms operating on data are functions over views.
  */
 
 #pragma once
@@ -11,69 +11,46 @@
 
 #include <concepts>
 #include <type_traits>
+#include <utility>
 
 namespace tstl {
-template <class T>
-struct view;
-
 namespace detail {
 
-// if can be converted from type 'From' to 'To'
-template <class From, class To>
+// If an array of 'From' can be viewed as an array of 'To': int as const int, but not derived as base
 // From (*)[] - pointer to an array of 'From' with unknown length
+template <class From, class To>
 concept array_convertible = std::is_convertible_v<From (*)[], To (*)[]>;
 
-// is_view<view<float>> is true, is_view<int> is false
-template <class T>
-inline constexpr bool is_view = false;
-template <class T>
-inline constexpr bool is_view<view<T>> = true;
+// element_t is the element type of the container, with const included
+// std::declval<C &>() - pretend there is a C &, without making one
+// decltype(expr) means "the type of this expression"
+// decltype(c.data()) is int * for a container of ints, remove_pointer_t strips the *, int * -> int
+template <class C>
+using element_t = std::remove_pointer_t<decltype(std::declval<C &>().data())>;
 
 // If given C &c would every line in the braces compile?
-// If yes, the concept is true, if any line wouldn't compile it's false.
-template <class C>
-concept contiguous_container = requires(C &c) {
-    // decltype(expr) means "the type of this expression"
-    // // delctype(c.data()) is int* for container of ints
-    requires std::is_pointer_v<decltype(c.data())>;
+// If yes, that part of the concept is true, if any line wouldn't compile it's false.
+//
+// 1) has data() and len()
+// 2) its elements can be viewed as T safely
+//
+// A view and a C-style array have no data(), so they never match, and use their own constructors.
+template <class C, class T>
+concept viewable_as = requires(C &c) {
     // compound requirement, c.len() must compile and its type must satisfy std::same_as
     // eg len() returning int doesn't work
     { c.len() } -> std::same_as<usize>;
-};
-
-// container_element_t is the elemnt type of the container, with const included
-template <class C>
-using container_element_t = std::remove_pointer_t<decltype(std::declval<C &>().data())>;
-
-// remove_reference strips & or &&, const arr& -> const arr, remove_cvref_t string const
-// 1) isn't a view
-// 2) isn't a C-style array
-// 3) had data() and len()
-// 4) its elements can be viewed as T safely
-// 5) it's a named object or the view is read-only
-//
-// sum(make_array()); - okay
-// view<const int> v = make_array() - okay (but danling pointer after ; as per rule 5.)
-// view<int> w = make_array(); - not okay
-template <class C, class T>
-concept view_source = !is_view<std::remove_cvref_t<C>>
-                   && !std::is_array_v<std::remove_reference_t<C>>
-                   && contiguous_container<std::remove_reference_t<C>>
-                   && array_convertible<container_element_t<std::remove_reference_t<C>>, T>
-                   && (std::is_lvalue_reference_v<C> || std::is_const_v<T>);
+} && array_convertible<element_t<C>, T>;
 // show this syntax to a victorian-era kid and it will kill them
 
 } // namespace detail
 
 template <class T>
 struct view {
-public:
+    static_assert(std::is_object_v<T>, "view<T> needs an object type: not a reference, function or void");
+
     T *ptr = nullptr;
     usize len = 0;
-
-public:
-    constexpr T *begin() const noexcept { return ptr; }
-    constexpr T *end() const noexcept { return ptr + len; }
 
     constexpr view() noexcept = default;
 
@@ -86,27 +63,50 @@ public:
     constexpr view(T (&arr)[N]) noexcept : ptr(arr), len(N) {}
 
     template <class U>
-        requires(!std::is_same_v<U, T> && detail::array_convertible<U, T>)
+        requires detail::array_convertible<U, T>
     constexpr view(view<U> other) noexcept : ptr(other.ptr), len(other.len) {}
 
     template <class C>
-        requires detail::view_source<C, T>
-    constexpr view(C &&c) noexcept : view(c.data(), c.len()) {}
+        requires detail::viewable_as<C, T>
+    constexpr view(C &c) noexcept : view(c.data(), c.len()) {}
+
+    // Temporaries too, but only if the view is read-only
+    //
+    // sum(make_array()); - okay
+    // view<const int> v = make_array(); - okay (but dangling pointer after the ;)
+    // view<int> w = make_array(); - not okay, doesn't compile
+    template <class C>
+        requires(std::is_const_v<T> && detail::viewable_as<const C, T>)
+    constexpr view(const C &c) noexcept : view(c.data(), c.len()) {}
+
+    constexpr T *begin() const noexcept { return ptr; }
+    constexpr T *end() const noexcept { return ptr + len; }
 
     constexpr T &operator[](usize i) const noexcept {
         TSTL_ASSERT(i < len, "view index out of range");
         return ptr[i];
     }
-
-    static_assert(std::is_object_v<T>, "view<T> needs an object type: not a reference, function or void");
 };
 
 template <class T, usize N>
 view(T (&)[N]) -> view<T>;
 
 template <class C>
-    requires(detail::contiguous_container<std::remove_reference_t<C>> && !detail::is_view<std::remove_cvref_t<C>>)
-view(C &&) -> view<detail::container_element_t<std::remove_reference_t<C>>>;
+view(C &) -> view<detail::element_t<C>>;
+
+// The count elements of v that start at offset.
+template <class T>
+constexpr view<T> slice(view<T> v, usize offset, usize count) noexcept {
+    TSTL_ASSERT(offset <= v.len && count <= v.len - offset, "slice out of range");
+    return {v.ptr + offset, count};
+}
+
+// Everything in v from offset to the end.
+template <class T>
+constexpr view<T> slice(view<T> v, usize offset) noexcept {
+    TSTL_ASSERT(offset <= v.len, "slice out of range");
+    return {v.ptr + offset, v.len - offset};
+}
 
 static_assert(sizeof(view<int>) == 16);
 static_assert(std::is_trivially_copyable_v<view<int>>);

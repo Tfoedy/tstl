@@ -1,19 +1,17 @@
-#include <tstl/allocator.hpp>
+#include <tstl/alloc.hpp>
 #include <tstl/counting_allocator.hpp>
 #include <tstl/fixed_buffer.hpp>
 
 #include "doctest.h"
+#include "support.hpp"
 
 using namespace tstl;
 
 namespace {
 
-constexpr auto ok = alloc_error::none;
-constexpr auto oom = alloc_error::out_of_memory;
-
 struct ct_test {
     alignas(64) byte buf[256];
-    fixed_buffer fb{buf, sizeof buf};
+    fixed_buffer fb{buf};
     counting_allocator counting{fb.to_allocator()};
     allocator a = counting.to_allocator();
 
@@ -43,9 +41,9 @@ TEST_CASE("a new counter starts at zero") {
     CHECK(t.counts().peak_bytes == 0);
 }
 
-TEST_CASE("query_features passes the parent's features through and counts nothing") {
+TEST_CASE("root passes the parent's answer through and counts nothing") {
     ct_test t;
-    CHECK(query_features(t.a) == query_features(t.fb.to_allocator()));
+    CHECK(root(t.a) == &t.fb);
     CHECK(t.counts().failures == 0);
     CHECK(t.counts().live_bytes == 0);
 }
@@ -57,11 +55,11 @@ TEST_CASE("alloc and free count blocks and bytes") {
     CHECK(t.counts().allocs == 2);
     CHECK(t.counts().live_bytes == 64);
 
-    CHECK(try_free_bytes(q, 48, 16, t.a) == ok);
+    free_bytes(q, 48, 16, t.a);
     CHECK(t.counts().frees == 1);
     CHECK(t.counts().live_bytes == 16);
 
-    CHECK(try_free_bytes(p, 16, 1, t.a) == ok);
+    free_bytes(p, 16, 1, t.a);
     CHECK(t.counts().frees == 2);
     CHECK(t.counts().live_bytes == 0);
 }
@@ -71,20 +69,9 @@ TEST_CASE("a free the parent does not reclaim still counts") {
     void *older = t.alloc(32);
     void *newest = t.alloc(32);
 
-    CHECK(try_free_bytes(older, 32, 1, t.a) == ok);
+    free_bytes(older, 32, 1, t.a);
     CHECK(t.counts().live_bytes == 32);
-    CHECK(try_free_bytes(newest, 32, 1, t.a) == ok);
-    CHECK(t.counts().live_bytes == 0);
-}
-
-TEST_CASE("alloc of size zero and free of null are not counted") {
-    ct_test t;
-    CHECK(try_alloc_bytes(0, 1, t.a).err == ok);
-    CHECK(try_free_bytes(nullptr, 0, 1, t.a) == ok);
-    CHECK(try_resize_bytes(nullptr, 0, 0, 1, t.a).err == ok);
-    CHECK(t.counts().allocs == 0);
-    CHECK(t.counts().frees == 0);
-    CHECK(t.counts().resizes == 0);
+    free_bytes(newest, 32, 1, t.a);
     CHECK(t.counts().live_bytes == 0);
 }
 
@@ -150,8 +137,8 @@ TEST_CASE("peak keeps the highest live bytes") {
     void *q = t.alloc(32);
     CHECK(t.counts().peak_bytes == 96);
 
-    CHECK(try_free_bytes(q, 32, 1, t.a) == ok);
-    CHECK(try_free_bytes(p, 64, 1, t.a) == ok);
+    free_bytes(q, 32, 1, t.a);
+    free_bytes(p, 64, 1, t.a);
     CHECK(t.counts().live_bytes == 0);
     CHECK(t.counts().peak_bytes == 96);
 
@@ -165,7 +152,7 @@ TEST_CASE("free_all sets live bytes to zero and keeps the rest") {
     t.alloc(64);
     t.alloc(32);
 
-    CHECK(try_free_all(t.a) == ok);
+    free_all(t.a);
     CHECK(t.counts().live_bytes == 0);
     CHECK(t.counts().allocs == 2);
     CHECK(t.counts().frees == 0);
@@ -177,34 +164,13 @@ TEST_CASE("a failed request only counts as a failure") {
     void *p = t.alloc(32);
 
     CHECK(try_alloc_bytes(1024, 1, t.a).err == oom);
-    CHECK(try_alloc_bytes(8, 3, t.a).err == alloc_error::invalid_argument);
-    CHECK(try_free_bytes(p, 32, 3, t.a) == alloc_error::invalid_argument);
     CHECK(try_resize_bytes(p, 32, 1024, 1, t.a).err == oom);
     CHECK_FALSE(try_resize_bytes_in_place(p, 32, 1024, 1, t.a));
 
-    alloc_request
-        query{alloc_mode::query_features, alloc_flags::none, 0, 1, nullptr, 0, std::source_location::current()};
-    CHECK(t.a.procedure(t.a.data, query).err == alloc_error::invalid_argument);
-
-    CHECK(t.counts().failures == 6);
+    CHECK(t.counts().failures == 3);
     CHECK(t.counts().allocs == 1);
     CHECK(t.counts().frees == 0);
     CHECK(t.counts().resizes == 0);
     CHECK(t.counts().live_bytes == 32);
     CHECK(t.counts().peak_bytes == 32);
-}
-
-TEST_CASE("reset sets every count back to zero") {
-    ct_test t;
-    void *p = t.alloc(32);
-    CHECK(try_alloc_bytes(1024, 1, t.a).err == oom);
-    p = t.resize(p, 32, 64);
-
-    t.counting.reset();
-    CHECK(t.counts().allocs == 0);
-    CHECK(t.counts().frees == 0);
-    CHECK(t.counts().resizes == 0);
-    CHECK(t.counts().failures == 0);
-    CHECK(t.counts().live_bytes == 0);
-    CHECK(t.counts().peak_bytes == 0);
 }

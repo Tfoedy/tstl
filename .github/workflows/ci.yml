@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }} ${{ matrix.config }}
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [GCC, Clang, MSVC, macOS]
+        config: [Debug, Release]
+        include:
+          - { name: GCC, os: ubuntu-26.04, container: "gcc:16", cxx: g++, args: -DCMAKE_COMPILE_WARNING_AS_ERROR=ON }
+          - { name: Clang, os: ubuntu-26.04, cxx: clang++-23, args: -DCMAKE_COMPILE_WARNING_AS_ERROR=ON }
+          - { name: MSVC, os: windows-2025-vs2026, cxx: cl }
+          - { name: macOS, os: macos-26, cxx: clang++, args: -DCMAKE_COMPILE_WARNING_AS_ERROR=ON }
+          - name: ASan + UBSan
+            config: Debug
+            os: ubuntu-26.04
+            container: gcc:16
+            cxx: g++
+            args: -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DTSTL_SANITIZE=address,undefined
+    env:
+      CXX: ${{ matrix.cxx }}
+      ASAN_OPTIONS: detect_stack_use_after_return=1:check_initialization_order=1:strict_init_order=1
+      UBSAN_OPTIONS: print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install CMake
+        if: matrix.container
+        run: apt-get update && apt-get install -y --no-install-recommends cmake
+      - name: Install Clang
+        if: matrix.name == 'Clang'
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh 23
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.config }} ${{ matrix.args }}
+      - name: Build
+        run: cmake --build build --config ${{ matrix.config }} --parallel
+      - name: Test
+        run: ctest --test-dir build --build-config ${{ matrix.config }} --output-on-failure --no-tests=error
